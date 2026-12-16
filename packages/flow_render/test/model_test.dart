@@ -25,7 +25,7 @@ void main() {
   });
 
   test('style value equality', () {
-    FlowStyle copy(double fontSize) => FlowStyle(
+    FlowStyle copy(double fontSize, {bool hyphenate = true}) => FlowStyle(
       fontFamily: testStyle.fontFamily,
       codeFontFamily: testStyle.codeFontFamily,
       fontSize: fontSize,
@@ -35,10 +35,12 @@ void main() {
       textColor: testStyle.textColor,
       mutedColor: testStyle.mutedColor,
       accentColor: testStyle.accentColor,
+      hyphenate: hyphenate,
     );
     expect(testStyle, copy(18));
     expect(testStyle.hashCode, copy(18).hashCode);
     expect(testStyle == copy(20), isFalse);
+    expect(testStyle == copy(18, hyphenate: false), isFalse);
     expect(testStyle.line, 27);
   });
 

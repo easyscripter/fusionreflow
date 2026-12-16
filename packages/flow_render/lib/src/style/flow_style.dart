@@ -14,6 +14,7 @@ class FlowStyle {
     required this.textColor,
     required this.mutedColor,
     required this.accentColor,
+    this.hyphenate = true,
   });
 
   final String fontFamily;
@@ -30,6 +31,9 @@ class FlowStyle {
   final Color mutedColor;
   final Color accentColor;
 
+  /// Whether soft hyphens (U+00AD) may break words in body and footnote text.
+  final bool hyphenate;
+
   /// Height of one body line.
   double get line => fontSize * lineHeight;
 
@@ -44,7 +48,8 @@ class FlowStyle {
       justify == other.justify &&
       textColor == other.textColor &&
       mutedColor == other.mutedColor &&
-      accentColor == other.accentColor;
+      accentColor == other.accentColor &&
+      hyphenate == other.hyphenate;
 
   @override
   int get hashCode => Object.hash(
@@ -57,5 +62,6 @@ class FlowStyle {
     textColor,
     mutedColor,
     accentColor,
+    hyphenate,
   );
 }

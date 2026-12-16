@@ -17,7 +17,7 @@ class GatedPaginator implements FlowPaginator {
   }
 
   @override
-  LineBreaker get lineBreaker => const EngineLineBreaker();
+  LineBreaker get lineBreaker => const GreedyLineBreaker();
 
   @override
   Future<void> Function() get pause => yieldToEventLoop;
@@ -38,7 +38,7 @@ class GatedPaginator implements FlowPaginator {
 /// Paginator that always fails.
 class FailingPaginator implements FlowPaginator {
   @override
-  LineBreaker get lineBreaker => const EngineLineBreaker();
+  LineBreaker get lineBreaker => const GreedyLineBreaker();
 
   @override
   Future<void> Function() get pause => yieldToEventLoop;
@@ -58,7 +58,7 @@ class FailingSectionPaginator implements FlowPaginator {
   final FlowSection broken;
 
   @override
-  LineBreaker get lineBreaker => const EngineLineBreaker();
+  LineBreaker get lineBreaker => const GreedyLineBreaker();
 
   @override
   Future<void> Function() get pause => yieldToEventLoop;

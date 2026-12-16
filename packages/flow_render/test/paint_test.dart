@@ -85,9 +85,7 @@ void main() {
     final color = await _paint(tester, page);
 
     final line = page.items.whereType<FlowLineItem>().single;
-    final inLine = line.inlineImages.single.box.shift(
-      Offset(line.rect.left, line.rect.top - line.top),
-    );
+    final inLine = line.inlineImages.single.box.shift(line.rect.topLeft);
     final cell = page.items.whereType<FlowRowItem>().single.cells.single;
     final inCell = cell.inlineImages.single.box.shift(cell.rect.topLeft);
     for (final box in [inLine, inCell]) {

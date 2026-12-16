@@ -1,8 +1,9 @@
 import 'dart:typed_data';
 
+import 'package:flow_render/src/layout/line_breaker.dart';
 import 'package:flutter/painting.dart';
 
-/// An image placed inside a text line; [box] is in the painter's coordinates.
+/// An image placed inside a text line; [box] is in the line's coordinates.
 class FlowInlineImage {
   const new(this.box, this.bytes);
 
@@ -17,13 +18,12 @@ sealed class FlowPageItem {
   final Rect rect;
 }
 
-/// One line of a laid out paragraph: the lines of [painter] from [top] down
-/// to [top] + [rect] height are drawn, clipped to [rect].
+/// One line of a laid out paragraph: its positioned [runs] and [inlineImages]
+/// are drawn relative to [rect]'s top-left corner.
 class FlowLineItem extends FlowPageItem {
   const new(
     super.rect, {
-    required this.painter,
-    required this.top,
+    required this.runs,
     required this.start,
     required this.end,
     required this.paragraphStart,
@@ -36,8 +36,7 @@ class FlowLineItem extends FlowPageItem {
   /// Text of the line as read aloud (no soft hyphens, no pictures).
   final String text;
 
-  final TextPainter painter;
-  final double top;
+  final List<FlowLineRun> runs;
 
   /// Chapter offsets of the line: `[start, end)`.
   final int start;

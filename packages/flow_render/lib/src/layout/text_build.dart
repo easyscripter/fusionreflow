@@ -14,6 +14,32 @@ const _wordJoiner = '⁠';
 /// First-line indent of a body paragraph, in em.
 const double firstLineIndentEm = 1.3;
 
+/// Font size multiplier for superscript/subscript when shifted explicitly.
+const double scriptFontScale = 0.7;
+
+/// Vertical shift of superscript above the normal baseline, in em.
+const double supShiftEm = 0.35;
+
+/// Vertical shift of subscript below the normal baseline, in em.
+const double subShiftEm = 0.15;
+
+/// Fitted dimensions of an inline picture of [heightEm] em, capped to
+/// [maxWidth] while preserving [ratio] (`width / height`, square when null).
+Size inlineImageSize(
+  double heightEm,
+  double fontSize,
+  double? ratio,
+  double maxWidth,
+) {
+  var height = heightEm * fontSize;
+  var width = height * (ratio ?? 1);
+  if (width > maxWidth) {
+    height *= maxWidth / width;
+    width = maxWidth;
+  }
+  return Size(width, height);
+}
+
 /// Text of [spans] as read aloud: no soft hyphens, a picture takes one unit.
 String plainText(List<FlowSpan> spans) => spans
     .map(
@@ -80,19 +106,46 @@ FontWeight? _weight(FlowTextSpan span, FlowText block) {
   return null;
 }
 
-TextStyle _spanStyle(
+/// Base [TextStyle] of [block] at [size] pixels.
+TextStyle blockBaseStyle(FlowText block, FlowStyle style, double size) =>
+    TextStyle(
+      fontFamily: block.role == FlowTextRole.code
+          ? style.codeFontFamily
+          : style.fontFamily,
+      fontSize: size,
+      height: style.lineHeight,
+      color: block.role == FlowTextRole.footnote
+          ? style.mutedColor
+          : style.textColor,
+      fontWeight: block.role == FlowTextRole.heading
+          ? FontWeight.w600
+          : FontWeight.w400,
+      fontVariations: [
+        ui.FontVariation(
+          'wght',
+          block.role == FlowTextRole.heading ? 600 : 400,
+        ),
+      ],
+    );
+
+/// Style overrides of [span] inside [block]. When [explicitScriptShift] is
+/// true, sup/sub use [scriptFontScale] without OpenType font features (shifted
+/// explicitly on the canvas by `GreedyLineBreaker`).
+TextStyle spanTextStyle(
   FlowTextSpan span,
   FlowText block,
   FlowStyle style,
-  double size,
-) {
+  double size, {
+  bool explicitScriptShift = false,
+}) {
   final weight = _weight(span, block);
   final script = span.script;
+  final scale = explicitScriptShift ? scriptFontScale : 0.75;
   return TextStyle(
     fontFamily: span.code || block.role == FlowTextRole.code
         ? style.codeFontFamily
         : style.fontFamily,
-    fontSize: script == FlowScript.normal ? null : size * 0.75,
+    fontSize: script == FlowScript.normal ? null : size * scale,
     fontWeight: weight,
     // Literata is a variable font: the axis has to be set too.
     fontVariations: weight == null
@@ -100,11 +153,13 @@ TextStyle _spanStyle(
         : [ui.FontVariation('wght', weight.value.toDouble())],
     fontStyle: span.italic ? FontStyle.italic : null,
     color: span.link ? style.accentColor : null,
-    fontFeatures: switch (script) {
-      FlowScript.normal => null,
-      FlowScript.sup => const [ui.FontFeature.superscripts()],
-      FlowScript.sub => const [ui.FontFeature.subscripts()],
-    },
+    fontFeatures: explicitScriptShift
+        ? null
+        : switch (script) {
+            FlowScript.normal => null,
+            FlowScript.sup => const [ui.FontFeature.superscripts()],
+            FlowScript.sub => const [ui.FontFeature.subscripts()],
+          },
   );
 }
 
@@ -141,7 +196,7 @@ BuiltText buildText(
         children.add(
           TextSpan(
             text: span.text.replaceAll(_softHyphen, _wordJoiner),
-            style: _spanStyle(span, block, style, size),
+            style: spanTextStyle(span, block, style, size),
           ),
         );
       case FlowImageSpan():
@@ -151,15 +206,15 @@ BuiltText buildText(
             alignment: ui.PlaceholderAlignment.middle,
           ),
         );
-        var height = span.heightEm * size;
-        var width = height * (imageRatios[span.bytes] ?? 1);
-        if (width > maxWidth) {
-          height *= maxWidth / width;
-          width = maxWidth;
-        }
+        final imgSize = inlineImageSize(
+          span.heightEm,
+          size,
+          imageRatios[span.bytes],
+          maxWidth,
+        );
         placeholders.add(
           PlaceholderDimensions(
-            size: Size(width, height),
+            size: imgSize,
             alignment: ui.PlaceholderAlignment.middle,
           ),
         );
@@ -167,28 +222,7 @@ BuiltText buildText(
     }
   }
   return BuiltText(
-    TextSpan(
-      style: TextStyle(
-        fontFamily: block.role == FlowTextRole.code
-            ? style.codeFontFamily
-            : style.fontFamily,
-        fontSize: size,
-        height: style.lineHeight,
-        color: block.role == FlowTextRole.footnote
-            ? style.mutedColor
-            : style.textColor,
-        fontWeight: block.role == FlowTextRole.heading
-            ? FontWeight.w600
-            : FontWeight.w400,
-        fontVariations: [
-          ui.FontVariation(
-            'wght',
-            block.role == FlowTextRole.heading ? 600 : 400,
-          ),
-        ],
-      ),
-      children: children,
-    ),
+    TextSpan(style: blockBaseStyle(block, style, size), children: children),
     placeholders,
     images,
     prefix,
