@@ -278,11 +278,30 @@ List<PieceToken> _buildWordPieces(
   for (var i = 0; i < units.length; i++) {
     final u = units[i];
     if (u.isSoftHyphen) {
+      if (atoms.isEmpty) {
+        // Consecutive U+00AD: fold into the previous piece's offset range.
+        if (pieces.isNotEmpty) {
+          final prev = pieces.removeLast();
+          pieces.add(
+            PieceToken(
+              prev.start,
+              u.end,
+              atoms: prev.atoms,
+              width: prev.width,
+              endsWord: prev.endsWord,
+              softHyphenStyle: prev.softHyphenStyle,
+              softHyphenScript: prev.softHyphenScript,
+              softHyphenWidth: prev.softHyphenWidth,
+              explicitHyphen: prev.explicitHyphen,
+            ),
+          );
+          if (i + 1 < units.length) pieceStart = units[i + 1].start;
+        }
+        continue;
+      }
       final fallbackStyle = u.style;
       if (validShy[i] && fallbackStyle != null) {
-        final lastText = atoms.isNotEmpty && atoms.last is TextAtom
-            ? atoms.last as TextAtom
-            : null;
+        final lastText = atoms.last is TextAtom ? atoms.last as TextAtom : null;
         final hyphenStyle = lastText?.style ?? fallbackStyle;
         final hyphenScript = lastText?.script ?? u.script;
         pieces.add(
@@ -383,13 +402,13 @@ List<bool> _validSoftHyphens(List<_RawUnit> units) {
     final shyIndex = entries[i].shyIndex;
     if (shyIndex == null) continue;
     var before = 0;
-    for (var j = i - 1; j >= 0; j--) {
+    for (var j = i - 1; j >= 0 && before < _minHyphenLetters; j--) {
       if (entries[j].shyIndex != null) continue;
       if (!entries[j].isLetter) break;
       before++;
     }
     var after = 0;
-    for (var j = i + 1; j < entries.length; j++) {
+    for (var j = i + 1; j < entries.length && after < _minHyphenLetters; j++) {
       if (entries[j].shyIndex != null) continue;
       if (!entries[j].isLetter) break;
       after++;
@@ -409,13 +428,13 @@ LineAtom _makeAtom(
   required double Function(String text, TextStyle textStyle) measure,
 }) {
   if (u.imageBytes case final bytes?) {
-    var h = u.imageHeightEm * baseFontSize;
-    var w = h * (imageRatios[bytes] ?? 1);
-    if (w > maxWidth) {
-      h *= maxWidth / w;
-      w = maxWidth;
-    }
-    return ImageAtom(u.start, u.end, w, h, bytes);
+    final size = inlineImageSize(
+      u.imageHeightEm,
+      baseFontSize,
+      imageRatios[bytes],
+      maxWidth,
+    );
+    return ImageAtom(u.start, u.end, size.width, size.height, bytes);
   }
   final text = u.text ?? '';
   final resolved = u.style ?? baseStyle;

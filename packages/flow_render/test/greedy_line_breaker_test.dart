@@ -128,13 +128,15 @@ void main() {
   });
 
   test('explicit_hyphen_breaks_without_double_hyphen', () {
-    const block = FlowText([FlowTextSpan('светло-зелёный')], indent: 1);
-    final lines = _breaker.breakLines(block, 144, testStyle);
-    expect(lines, hasLength(2));
-    expect(lines.first.hyphenated, isTrue);
-    expect(_painted(lines.first), 'светло-');
-    expect(_painted(lines.first).endsWith('--'), isFalse);
-    expect(_painted(lines.last), 'зелёный');
+    for (final hyphen in ['-', '\u2010']) {
+      final block = FlowText([FlowTextSpan('светло$hyphenзелёный')], indent: 1);
+      final lines = _breaker.breakLines(block, 144, testStyle);
+      expect(lines, hasLength(2));
+      expect(lines.first.hyphenated, isTrue);
+      expect(_painted(lines.first), 'светло$hyphen');
+      expect(_painted(lines.first).endsWith('$hyphen-'), isFalse);
+      expect(_painted(lines.last), 'зелёный');
+    }
   });
 
   test('allows_third_hyphen_when_single_word_overflows', () {
@@ -186,6 +188,14 @@ void main() {
         expect(_painted(line).contains(_shy), isFalse);
       }
     }
+
+    // Footnote role DOES hyphenate when style.hyphenate is true.
+    const footnote = FlowText([
+      FlowTextSpan('элек$_shyтро$_shyэнце$_shyфало$_shyграфия'),
+    ], role: FlowTextRole.footnote);
+    final footnoteLines = _breaker.breakLines(footnote, 160, testStyle);
+    expect(footnoteLines.length, greaterThan(1));
+    expect(footnoteLines.first.hyphenated, isTrue);
   });
 
   test('justifies_non_last_lines_to_exact_width', () {
@@ -373,5 +383,19 @@ void main() {
         expect(lines[i].end, lines[i + 1].start);
       }
     }
+
+    // Consecutive U+00AD inside a word must not produce empty hyphen-only
+    // pieces or lose offsets, even across a style change.
+    const doubleShy = FlowText([
+      FlowTextSpan('при$_shy', bold: true),
+      FlowTextSpan('$_shyвет'),
+    ], indent: 1);
+    final lines = _breaker.breakLines(doubleShy, 90, testStyle);
+    expect(lines, hasLength(2));
+    expect(lines.first.start, 0);
+    expect(lines.first.end, lines.last.start);
+    expect(lines.last.end, doubleShy.length);
+    expect(_painted(lines.first), 'при-');
+    expect(_painted(lines.last), 'вет');
   });
 }

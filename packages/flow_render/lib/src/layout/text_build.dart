@@ -23,6 +23,23 @@ const double supShiftEm = 0.35;
 /// Vertical shift of subscript below the normal baseline, in em.
 const double subShiftEm = 0.15;
 
+/// Fitted dimensions of an inline picture of [heightEm] em, capped to
+/// [maxWidth] while preserving [ratio] (`width / height`, square when null).
+Size inlineImageSize(
+  double heightEm,
+  double fontSize,
+  double? ratio,
+  double maxWidth,
+) {
+  var height = heightEm * fontSize;
+  var width = height * (ratio ?? 1);
+  if (width > maxWidth) {
+    height *= maxWidth / width;
+    width = maxWidth;
+  }
+  return Size(width, height);
+}
+
 /// Text of [spans] as read aloud: no soft hyphens, a picture takes one unit.
 String plainText(List<FlowSpan> spans) => spans
     .map(
@@ -189,15 +206,15 @@ BuiltText buildText(
             alignment: ui.PlaceholderAlignment.middle,
           ),
         );
-        var height = span.heightEm * size;
-        var width = height * (imageRatios[span.bytes] ?? 1);
-        if (width > maxWidth) {
-          height *= maxWidth / width;
-          width = maxWidth;
-        }
+        final imgSize = inlineImageSize(
+          span.heightEm,
+          size,
+          imageRatios[span.bytes],
+          maxWidth,
+        );
         placeholders.add(
           PlaceholderDimensions(
-            size: Size(width, height),
+            size: imgSize,
             alignment: ui.PlaceholderAlignment.middle,
           ),
         );
