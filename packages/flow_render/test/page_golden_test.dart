@@ -158,7 +158,7 @@ void main() {
     );
   });
 
-  testWidgets('soft_hyphen_not_visible', (tester) async {
+  testWidgets('soft_hyphen_draws_visible_hyphen', (tester) async {
     for (final width in [280.0, 360.0]) {
       await _pump(
         tester,
@@ -179,5 +179,29 @@ void main() {
         matchesGoldenFile('goldens/soft_hyphen_${width.toInt()}.png'),
       );
     }
+  });
+
+  testWidgets('sup_sub_shift', (tester) async {
+    await _pump(
+      tester,
+      const FlowSection([
+        FlowText([
+          FlowTextSpan('Формула H'),
+          FlowTextSpan('2', script: FlowScript.sub),
+          FlowTextSpan('O и степень x'),
+          FlowTextSpan('2', script: FlowScript.sup),
+          FlowTextSpan(', сноска в тексте'),
+          FlowTextSpan('[1]', link: true, script: FlowScript.sup),
+          FlowTextSpan('. Следующая строка абзаца для проверки шага строк.'),
+        ]),
+      ]),
+      _lightStyle,
+      const Color(0xFFFDFDFB),
+      size: const Size(390, 140),
+    );
+    await expectLater(
+      find.byType(RepaintBoundary).first,
+      matchesGoldenFile('goldens/sup_sub.png'),
+    );
   });
 }

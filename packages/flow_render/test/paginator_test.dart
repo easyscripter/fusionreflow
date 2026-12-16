@@ -312,9 +312,9 @@ void main() {
     expect(lines.fold<int>(0, (sum, l) => sum + l.end - l.start), text.length);
   });
 
-  test('engine_line_breaker_covers_text', () {
+  test('greedy_line_breaker_covers_text', () {
     const text = FlowText([FlowTextSpan('слово слово слово слово слово')]);
-    final lines = const EngineLineBreaker().breakLines(text, 200, testStyle);
+    final lines = const GreedyLineBreaker().breakLines(text, 200, testStyle);
     expect(lines.first.start, 0);
     expect(lines.last.end, text.length);
     for (var i = 0; i < lines.length - 1; i++) {

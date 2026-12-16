@@ -41,12 +41,12 @@ class FlowPagePainter extends CustomPainter {
   }
 
   void _paintLine(Canvas canvas, FlowLineItem item) {
-    final shift = Offset(item.rect.left, item.rect.top - item.top);
     canvas
       ..save()
-      ..clipRect(item.rect)
-      ..translate(shift.dx, shift.dy);
-    item.painter.paint(canvas, Offset.zero);
+      ..translate(item.rect.left, item.rect.top);
+    for (final run in item.runs) {
+      run.painter.paint(canvas, run.offset);
+    }
     for (final inline in item.inlineImages) {
       final decoded = images[inline.bytes];
       if (decoded == null) continue;

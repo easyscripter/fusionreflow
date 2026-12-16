@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flow_render/src/layout/flow_page.dart';
+import 'package:flow_render/src/layout/greedy_line_breaker.dart';
 import 'package:flow_render/src/layout/image_size.dart';
 import 'package:flow_render/src/layout/line_breaker.dart';
 import 'package:flow_render/src/layout/table_columns.dart';
@@ -77,7 +78,7 @@ Future<void> yieldToEventLoop() => Future<void>.delayed(Duration.zero);
 /// Splits a chapter into pages with a [LineBreaker].
 class FlowPaginator {
   const new({
-    this.lineBreaker = const EngineLineBreaker(),
+    this.lineBreaker = const GreedyLineBreaker(),
     this.pause = yieldToEventLoop,
   });
 
@@ -226,8 +227,7 @@ class _Run {
           (top) => [
             FlowLineItem(
               Rect.fromLTWH(textX, top, textWidth, lines[i].height),
-              painter: lines[i].painter,
-              top: lines[i].top,
+              runs: lines[i].runs,
               start: start + lines[i].start,
               end: start + lines[i].end,
               paragraphStart: start,
