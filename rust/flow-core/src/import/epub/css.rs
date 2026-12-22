@@ -61,7 +61,7 @@ impl Stylesheets {
             if !seen.insert(href.clone()) {
                 continue;
             }
-            let Some(path) = a.locate(chapter, &href) else {
+            let Some(path) = super::path::locate(a, chapter, &href) else {
                 continue;
             };
             if paths.contains(&path) {

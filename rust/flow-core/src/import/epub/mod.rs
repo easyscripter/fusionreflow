@@ -4,26 +4,28 @@
 //! (metadata, manifest, spine), reject DRM, convert spine chapters one by one
 //! (progress + cancel between chapters), then resolve links, contents and
 //! hyphenation in a second pass.
-mod archive;
 mod css;
 mod description;
 mod draft;
-mod entities;
 mod package;
 mod path;
 mod resolve;
 mod toc;
 mod xhtml;
-mod xml;
 
-use super::{CancelToken, Converter, ImportError, Progress, ReadSeek, SourceKind, Stage};
+use super::archive::{Archive, ArchiveError, Limits};
+use super::common::{
+    archive_error as fmt_archive_error, corrupted, hash_source, hyphenation_applies,
+    mime_by_extension,
+};
+use super::{
+    archive, entities, xml, CancelToken, Converter, ImportError, Progress, ReadSeek, SourceKind,
+    Stage,
+};
 use crate::model::{Book, Meta, Resource, ResourceId};
 use crate::text::Hyphenator;
-use archive::{Archive, ArchiveError, Limits};
 use package::Package;
-use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
-use std::io::SeekFrom;
 
 /// Converter version stored in imported books.
 pub const EPUB_CONVERTER_VERSION: &str = concat!("epub/", env!("CARGO_PKG_VERSION"));
@@ -33,19 +35,8 @@ const NCX_MEDIA_TYPE: &str = "application/x-dtbncx+xml";
 /// Imports EPUB 2 / EPUB 3 into blocks v1.
 pub struct EpubConverter;
 
-fn corrupted(msg: impl Into<String>) -> ImportError {
-    ImportError::Corrupted(msg.into())
-}
-
 fn archive_error(e: ArchiveError) -> ImportError {
-    corrupted(match e {
-        ArchiveError::NotZip(m) => format!("epub: not a zip archive: {m}"),
-        ArchiveError::TooManyEntries => "epub: too many entries".into(),
-        ArchiveError::Missing => "epub: missing entry".into(),
-        ArchiveError::EntryTooLarge => "epub: entry too large".into(),
-        ArchiveError::TotalTooLarge => "epub: too large".into(),
-        ArchiveError::Damaged(m) => format!("epub: damaged entry: {m}"),
-    })
+    fmt_archive_error("epub", e)
 }
 
 /// Reads an entry; `Ok(None)` when it is not in the archive.
@@ -55,38 +46,6 @@ fn read_entry(a: &mut Archive<'_>, path: &str) -> Result<Option<Vec<u8>>, Import
         Err(ArchiveError::Missing) => Ok(None),
         Err(e) => Err(archive_error(e)),
     }
-}
-
-fn hash_source(src: &mut dyn ReadSeek) -> Result<String, ImportError> {
-    let io = |e: std::io::Error| corrupted(format!("epub: cannot read source: {e}"));
-    src.seek(SeekFrom::Start(0)).map_err(io)?;
-    let mut hasher = Sha256::new();
-    let mut buf = vec![0u8; 64 * 1024];
-    loop {
-        let n = src.read(&mut buf).map_err(io)?;
-        let Some(chunk) = buf.get(..n).filter(|c| !c.is_empty()) else {
-            break;
-        };
-        hasher.update(chunk);
-    }
-    src.seek(SeekFrom::Start(0)).map_err(io)?;
-    Ok(hasher
-        .finalize()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect())
-}
-
-fn mime_by_extension(name: &str) -> Option<&'static str> {
-    let ext = name.rsplit_once('.')?.1.to_ascii_lowercase();
-    Some(match ext.as_str() {
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "webp" => "image/webp",
-        "svg" => "image/svg+xml",
-        _ => return None,
-    })
 }
 
 /// Stores images as resources, one per archive entry, in order of first use.
@@ -134,16 +93,9 @@ impl Loader<'_, '_> {
 
 impl draft::Images for Loader<'_, '_> {
     fn load(&mut self, chapter: &str, src: &str) -> Option<ResourceId> {
-        let name = self.archive.locate(chapter, src)?;
+        let name = path::locate(self.archive, chapter, src)?;
         self.load_entry(&name)
     }
-}
-
-fn hyphenation_applies(language: Option<&str>) -> bool {
-    language.is_none_or(|l| {
-        let l = l.to_lowercase();
-        l.starts_with("ru") || l.starts_with("en")
-    })
 }
 
 /// Contents drafts: the EPUB 3 `nav`, else the NCX; empty when neither works.
@@ -257,7 +209,7 @@ impl EpubConverter {
         if cancel.is_cancelled() {
             return Err(ImportError::Cancelled);
         }
-        let source_hash = hash_source(src)?;
+        let source_hash = hash_source(src, "epub")?;
         let mut archive = Archive::open(src, limits).map_err(archive_error)?;
         let (pkg, _) = read_package(&mut archive)?;
         let spine = spine_paths(&pkg);

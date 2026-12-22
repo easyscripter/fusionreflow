@@ -6,11 +6,11 @@ use std::io::Read;
 use zip::ZipArchive;
 
 /// Most entries an archive may hold.
-pub(super) const MAX_ENTRIES: usize = 10_000;
+pub(crate) const MAX_ENTRIES: usize = 10_000;
 /// Most bytes one entry may unpack to.
-pub(super) const MAX_ENTRY_BYTES: u64 = 64 * 1024 * 1024;
+pub(crate) const MAX_ENTRY_BYTES: u64 = 64 * 1024 * 1024;
 /// Most bytes an import may unpack in total.
-pub(super) const MAX_TOTAL_BYTES: u64 = 512 * 1024 * 1024;
+pub(crate) const MAX_TOTAL_BYTES: u64 = 512 * 1024 * 1024;
 
 /// Size limits; [`Limits::DEFAULT`] outside of tests.
 #[derive(Clone, Copy)]
@@ -49,10 +49,9 @@ pub(super) struct Archive<'a> {
 }
 
 impl<'a> Archive<'a> {
-    /// Entry name that `href`, written in document `base`, points at.
-    pub fn locate(&self, base: &str, href: &str) -> Option<String> {
-        let target = super::path::resolve(base, href)?;
-        self.canonical(&target.path).map(str::to_owned)
+    /// Non-directory file names present in the archive (normalized without leading `/`).
+    pub fn file_names(&self) -> Vec<&str> {
+        self.exact.keys().map(String::as_str).collect()
     }
 
     pub fn open(src: &'a mut dyn ReadSeek, limits: Limits) -> Result<Self, ArchiveError> {

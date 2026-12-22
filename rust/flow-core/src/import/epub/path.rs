@@ -1,4 +1,11 @@
 //! Resolving `href`s inside an archive: relative paths, `%`-decoding, fragments.
+use super::archive::Archive;
+
+/// Entry name that `href`, written in document `base`, points at.
+pub(super) fn locate(archive: &Archive<'_>, base: &str, href: &str) -> Option<String> {
+    let target = resolve(base, href)?;
+    archive.canonical(&target.path).map(str::to_owned)
+}
 
 /// A resolved reference: archive path (no leading slash) and optional fragment.
 #[derive(Debug, Clone, PartialEq, Eq)]

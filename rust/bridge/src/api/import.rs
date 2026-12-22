@@ -10,7 +10,9 @@ use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{LazyLock, Mutex};
 
-use flow_core::import::{CancelToken, Converter, EpubConverter, ReadSeek, StubConverter};
+use flow_core::import::{
+    CancelToken, Converter, EpubConverter, Fb2Converter, ReadSeek, StubConverter,
+};
 pub use flow_core::import::{ImportError, Progress, SourceKind, Stage};
 use flutter_rust_bridge::frb;
 
@@ -60,12 +62,13 @@ static JOBS: LazyLock<Mutex<HashMap<i64, CancelToken>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Chooses the converter for a source kind. EPUB is imported by
-/// [`EpubConverter`]; FB2 will join in task 4.2 and the `pdf` feature will wire
-/// in `flow_pdf::PdfConverter` (plan 3). Everything else is the stub for now.
+/// [`EpubConverter`], FB2 / FB2.ZIP by [`Fb2Converter`]; the `pdf` feature
+/// will wire in `flow_pdf::PdfConverter` (plan 3).
 pub(crate) fn converter_for(kind: SourceKind) -> Box<dyn Converter> {
     match kind {
         SourceKind::Epub => Box::new(EpubConverter),
-        _ => Box::new(StubConverter),
+        SourceKind::Fb2 | SourceKind::Fb2Zip => Box::new(Fb2Converter),
+        SourceKind::Pdf => Box::new(StubConverter),
     }
 }
 
@@ -337,6 +340,19 @@ mod tests {
             &token,
         );
         assert!(matches!(result, Err(ImportError::Corrupted(m)) if m.starts_with("epub:")));
+    }
+
+    #[test]
+    fn fb2_and_fb2_zip_use_fb2_converter() {
+        let token = CancelToken::new();
+        for kind in [SourceKind::Fb2, SourceKind::Fb2Zip] {
+            let mut src = std::io::Cursor::new(b"not an fb2".to_vec());
+            let result = converter_for(kind).convert(&mut src, kind, &mut |_| {}, &token);
+            assert!(
+                matches!(&result, Err(ImportError::Corrupted(m)) if m.starts_with("fb2:")),
+                "unexpected for {kind:?}: {result:?}"
+            );
+        }
     }
 
     #[cfg(not(unix))]
