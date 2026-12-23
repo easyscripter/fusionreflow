@@ -10,7 +10,7 @@ use flow_core::import::{
     CancelToken, Converter, Fb2Converter, ImportError, Progress, SourceKind, Stage,
     FB2_CONVERTER_VERSION,
 };
-use flow_core::model::{Block, Inline, LinkTarget, ResourceId, Script, Style};
+use flow_core::model::{Block, Inline, LinkTarget, ResourceId, Script};
 use sha2::{Digest, Sha256};
 use std::io::{Cursor, Seek, SeekFrom};
 
@@ -576,6 +576,191 @@ fn oversized_and_deep_nesting_protected() {
         plain_block(&book.blocks[0].block).replace('\u{00AD}', ""),
         "Глубоко"
     );
-    // Keep unused Style import quiet if needed
-    let _ = Style::default();
+}
+
+#[test]
+fn stanza_subtitle_and_title_do_not_swallow_verses() {
+    let xml = minimal_xml(
+        r#"
+    <section>
+      <poem>
+        <stanza>
+          <subtitle>Часть I</subtitle>
+          <v>Первая строка</v>
+          <v>Вторая строка</v>
+        </stanza>
+        <stanza>
+          <title><p>Часть II</p></title>
+          <v>Третья строка</v>
+        </stanza>
+      </poem>
+    </section>"#,
+    );
+    let book = import_fb2(xml.as_bytes()).expect("poem ok");
+    let Block::Quote { blocks } = &book.blocks[0].block else {
+        panic!("expected poem quote");
+    };
+    assert_eq!(
+        blocks.len(),
+        4,
+        "expected subtitle, stanza1, title, stanza2: {blocks:?}"
+    );
+    assert_eq!(
+        plain_block(&blocks[0].block).replace('\u{00AD}', ""),
+        "Часть I"
+    );
+    assert_eq!(
+        plain_block(&blocks[1].block).replace('\u{00AD}', ""),
+        "Первая строка\nВторая строка"
+    );
+    assert_eq!(
+        plain_block(&blocks[2].block).replace('\u{00AD}', ""),
+        "Часть II"
+    );
+    assert_eq!(
+        plain_block(&blocks[3].block).replace('\u{00AD}', ""),
+        "Третья строка"
+    );
+}
+
+#[test]
+fn deep_cite_containers_do_not_pop_outer_quotes() {
+    let mut inner = String::from("<p>Внутри</p>");
+    for _ in 0..40 {
+        inner = format!("<cite>{inner}</cite>");
+    }
+    let xml = minimal_xml(&format!(
+        "<section><epigraph>{inner}<p>После цитаты в эпиграфе</p></epigraph><p>Снаружи</p></section>"
+    ));
+    let book = import_fb2(xml.as_bytes()).expect("deep cite ok");
+    assert_eq!(
+        book.blocks.len(),
+        2,
+        "expected [Quote(epigraph), Paragraph(outside)]: {:?}",
+        book.blocks
+    );
+    assert!(matches!(&book.blocks[0].block, Block::Quote { .. }));
+    assert_eq!(
+        plain_block(&book.blocks[1].block).replace('\u{00AD}', ""),
+        "Снаружи"
+    );
+}
+
+#[test]
+fn empty_quote_after_broken_image_keeps_toc_and_links_exact() {
+    let xml = r##"<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns:l="http://www.w3.org/1999/xlink">
+  <description><title-info><book-title>T</book-title></title-info></description>
+  <body>
+    <section>
+      <p>Ссылка <a l:href="#target">сюда</a> и <a l:href="#in_quote">в цитату</a>.</p>
+      <cite><image l:href="#missing.png"/></cite>
+      <cite><p id="in_quote">Якорь внутри цитаты</p></cite>
+    </section>
+    <section id="target">
+      <title><p>Глава 2</p></title>
+      <p>Конец</p>
+    </section>
+  </body>
+</FictionBook>"##;
+    let book = import_fb2(xml.as_bytes()).expect("ok");
+    // Blocks: 0 = Paragraph(links), 1 = Quote(in_quote), 2 = Heading("Глава 2"), 3 = Paragraph("Конец")
+    assert_eq!(book.blocks.len(), 4);
+    assert_eq!(book.toc.len(), 1);
+    assert_eq!(book.toc[0].block, 2);
+    let Block::Paragraph { inlines } = &book.blocks[0].block else {
+        panic!("expected paragraph");
+    };
+    assert!(inlines.iter().any(|i| matches!(
+        i,
+        Inline::Link {
+            target: LinkTarget::Internal(2),
+            ..
+        }
+    )));
+    assert!(inlines.iter().any(|i| matches!(
+        i,
+        Inline::Link {
+            target: LinkTarget::Internal(1),
+            ..
+        }
+    )));
+}
+
+#[test]
+fn resource_ids_follow_first_encounter_order_and_xlink_bare_href() {
+    let b64 = pixel_png_base64();
+    let xml = format!(
+        r##"<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns:xlink="http://www.w3.org/1999/xlink">
+  <description>
+    <title-info>
+      <book-title>Order</book-title>
+      <coverpage><image xlink:href="#cover.png"/></coverpage>
+    </title-info>
+  </description>
+  <body>
+    <section>
+      <p>Inline <image xlink:href="#inline.png"/> first</p>
+      <cite><image href="#quote.png"/></cite>
+      <image href="#fig.png"/>
+    </section>
+  </body>
+  <binary id="cover.png" content-type="image/png">{b64}</binary>
+  <binary id="inline.png" content-type="image/png">{b64}</binary>
+  <binary id="quote.png" content-type="image/png">{b64}</binary>
+  <binary id="fig.png" content-type="image/png">{b64}</binary>
+</FictionBook>"##
+    );
+    let book = import_fb2(xml.as_bytes()).expect("ok");
+    assert_eq!(book.meta.cover, Some(ResourceId(0)));
+    assert_eq!(book.resources.len(), 4);
+    let Block::Paragraph { inlines } = &book.blocks[0].block else {
+        panic!("expected paragraph");
+    };
+    assert!(inlines.iter().any(|i| matches!(
+        i,
+        Inline::Image {
+            res: ResourceId(1),
+            ..
+        }
+    )));
+    let Block::Quote { blocks } = &book.blocks[1].block else {
+        panic!("expected quote");
+    };
+    assert!(matches!(
+        &blocks[0].block,
+        Block::Figure {
+            image: ResourceId(2),
+            ..
+        }
+    ));
+    assert!(matches!(
+        &book.blocks[2].block,
+        Block::Figure {
+            image: ResourceId(3),
+            ..
+        }
+    ));
+}
+
+#[test]
+fn non_fictionbook_html_with_body_is_rejected() {
+    let html = b"<html><body><p>Not FB2</p></body></html>";
+    let err = import_fb2(html).expect_err("must reject HTML without FictionBook");
+    assert_eq!(err, ImportError::Corrupted("fb2: no content".into()));
+}
+
+#[test]
+fn invalid_utf8_bytes_with_utf8_declaration_become_replacement_char() {
+    let mut bytes =
+        b"<?xml version=\"1.0\" encoding=\"utf-8\"?><FictionBook><body><section><p>ok ".to_vec();
+    bytes.extend_from_slice(&[0xFF, 0xFE]);
+    bytes.extend_from_slice(b" end</p></section></body></FictionBook>");
+    let book = import_fb2(&bytes).expect("lossy utf8 ok");
+    let text = plain_block(&book.blocks[0].block);
+    assert!(
+        text.contains('\u{FFFD}'),
+        "expected replacement char in {text:?}"
+    );
 }

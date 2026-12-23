@@ -85,7 +85,10 @@ impl Fb2Converter {
         }
 
         let hyphenator = if hyphenation_applies(fb2_meta.language.as_deref()) {
-            Some(Hyphenator::new().map_err(|e| corrupted(format!("hyphenation dictionary: {e}")))?)
+            Some(
+                Hyphenator::new()
+                    .map_err(|e| corrupted(format!("fb2: hyphenation dictionary: {e}")))?,
+            )
         } else {
             None
         };
@@ -176,6 +179,7 @@ fn parse_document(
     cancel: &CancelToken,
 ) -> Result<(meta::Fb2Meta, draft::ParsedBody, BinaryStore), ImportError> {
     let mut r = reader(xml_text, false);
+    let mut seen_root = false;
     let mut state = TopState::Root;
     let mut meta_parser = MetaParser::default();
     let mut body_parser = BodyParser::new();
@@ -187,7 +191,14 @@ fn parse_document(
             Ok(ev) => match &mut state {
                 TopState::Root => {
                     if let Event::Start(e) = &ev {
-                        match name(e).as_str() {
+                        let tag = name(e);
+                        if !seen_root {
+                            if tag == "fictionbook" {
+                                seen_root = true;
+                            }
+                            continue;
+                        }
+                        match tag.as_str() {
                             "description" => state = TopState::Description,
                             "body" => {
                                 let is_notes = attr(e, "name").is_some_and(|n| {

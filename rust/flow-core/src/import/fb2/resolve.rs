@@ -16,7 +16,7 @@ pub(super) struct ResolvedBook {
 }
 
 pub(super) fn resolve(
-    parsed: ParsedBody,
+    mut parsed: ParsedBody,
     cover_href: Option<&str>,
     mut binaries: BinaryStore,
     hyphenator: Option<&Hyphenator>,
@@ -24,76 +24,41 @@ pub(super) fn resolve(
     // Load cover first so it is always ResourceId(0).
     let cover = cover_href.and_then(|href| binaries.load(href));
 
-    // Pre-pass: determine which top-level blocks survive (invalid Figures are dropped)
-    // and map old top-level indices -> final indices so anchors & TOC stay exact.
-    let mut old_to_new: Vec<Option<usize>> = Vec::with_capacity(parsed.blocks.len());
-    let mut kept_indices: Vec<usize> = Vec::new();
-    let mut resolved_figures: HashMap<usize, ResourceId> = HashMap::new();
-    let mut next_idx = 0usize;
+    // Collect all anchors (including inside nested Quote blocks) mapped to old top-level index.
+    let mut raw_anchors: HashMap<String, usize> = HashMap::new();
     for (old_idx, node) in parsed.blocks.iter().enumerate() {
-        if let DraftBlock::Figure { href, .. } = &node.block {
-            if let Some(res) = binaries.load(href) {
-                resolved_figures.insert(old_idx, res);
-                old_to_new.push(Some(next_idx));
-                kept_indices.push(old_idx);
-                next_idx += 1;
-            } else {
-                old_to_new.push(None);
-            }
-        } else {
-            old_to_new.push(Some(next_idx));
-            kept_indices.push(old_idx);
-            next_idx += 1;
-        }
+        collect_anchors(node, old_idx, &mut raw_anchors);
     }
 
-    // Build anchor map using final indices (fallback to next surviving block when dropped).
-    let mut anchors: HashMap<String, usize> = HashMap::new();
-    for (old_idx, node) in parsed.blocks.iter().enumerate() {
-        if let Some(target_idx) = map_index(&old_to_new, old_idx) {
-            for id in &node.anchors {
-                anchors.entry(id.clone()).or_insert(target_idx);
-            }
-        }
-    }
-
+    let note_ids: HashSet<String> = parsed.notes.keys().cloned().collect();
     let mut ctx = ResolveCtx {
-        anchors: &anchors,
-        notes: &parsed.notes,
+        raw_anchors: &raw_anchors,
+        note_ids: &note_ids,
         binaries: &mut binaries,
         used_notes: Vec::new(),
         used_notes_set: HashSet::new(),
     };
 
-    let mut blocks: Vec<BlockNode> = Vec::with_capacity(kept_indices.len());
-    for (old_idx, node) in parsed.blocks.into_iter().enumerate() {
-        if old_to_new.get(old_idx).copied().flatten().is_none() {
-            continue;
-        }
-        let block = if let Some(&res) = resolved_figures.get(&old_idx) {
-            let caption = match node.block {
-                DraftBlock::Figure { caption, .. } => ctx.resolve_inlines(caption),
-                _ => Vec::new(),
-            };
-            Block::Figure {
-                image: res,
-                caption,
-            }
-        } else if let Some(b) = ctx.resolve_block(node.block) {
-            b
+    // Single pass in document order: ResourceIds follow first encounter, and old_to_new tracks
+    // every dropped block (invalid Figure or Quote emptied by invalid Figures).
+    let mut old_to_new: Vec<Option<usize>> = Vec::with_capacity(parsed.blocks.len());
+    let mut blocks: Vec<BlockNode> = Vec::with_capacity(parsed.blocks.len());
+    for node in parsed.blocks {
+        if let Some(block) = ctx.resolve_block(node.block) {
+            old_to_new.push(Some(blocks.len()));
+            blocks.push(BlockNode { block, src: None });
         } else {
-            continue;
-        };
-        blocks.push(BlockNode { block, src: None });
+            old_to_new.push(None);
+        }
     }
 
-    // Append referenced footnotes in order of first mention.
+    // Append referenced footnotes in order of first mention using the same `resolve_block`.
     let used_notes = std::mem::take(&mut ctx.used_notes);
     for note_id in used_notes {
-        if let Some(note_drafts) = parsed.notes.get(&note_id) {
+        if let Some(note_drafts) = parsed.notes.remove(&note_id) {
             let note_blocks: Vec<BlockNode> = note_drafts
-                .iter()
-                .filter_map(|n| ctx.resolve_block_ref(&n.block))
+                .into_iter()
+                .filter_map(|n| ctx.resolve_block(n.block))
                 .map(|block| BlockNode { block, src: None })
                 .collect();
             if !note_blocks.is_empty() {
@@ -107,6 +72,9 @@ pub(super) fn resolve(
             }
         }
     }
+
+    // Remap internal link targets from old top-level indices to final indices.
+    patch_block_links(&mut blocks, &old_to_new);
 
     let toc: Vec<TocEntry> = parsed
         .toc
@@ -134,13 +102,80 @@ pub(super) fn resolve(
     }
 }
 
+fn collect_anchors(node: &DraftNode, top_idx: usize, anchors: &mut HashMap<String, usize>) {
+    for id in &node.anchors {
+        anchors.entry(id.clone()).or_insert(top_idx);
+    }
+    if let DraftBlock::Quote { blocks } = &node.block {
+        for child in blocks {
+            collect_anchors(child, top_idx, anchors);
+        }
+    }
+}
+
 fn map_index(old_to_new: &[Option<usize>], old_idx: usize) -> Option<usize> {
     old_to_new.get(old_idx..)?.iter().copied().flatten().next()
 }
 
+fn patch_block_links(blocks: &mut [BlockNode], old_to_new: &[Option<usize>]) {
+    for node in blocks {
+        match &mut node.block {
+            Block::Heading { inlines, .. }
+            | Block::Paragraph { inlines }
+            | Block::ListItem { inlines, .. } => patch_inlines(inlines, old_to_new),
+            Block::Figure { caption, .. } => patch_inlines(caption, old_to_new),
+            Block::Quote { blocks } | Block::Footnote { blocks, .. } => {
+                patch_block_links(blocks, old_to_new);
+            }
+            Block::Table(table) => {
+                for row in &mut table.rows {
+                    for cell in row {
+                        patch_inlines(cell, old_to_new);
+                    }
+                }
+            }
+            Block::Code { .. }
+            | Block::Formula { .. }
+            | Block::Separator
+            | Block::FixedPage { .. } => {}
+        }
+    }
+}
+
+fn patch_inlines(dst: &mut Vec<Inline>, old_to_new: &[Option<usize>]) {
+    let old = std::mem::take(dst);
+    for item in old {
+        match item {
+            Inline::Link {
+                target: LinkTarget::Internal(old_idx),
+                mut inlines,
+            } => {
+                patch_inlines(&mut inlines, old_to_new);
+                if let Some(new_idx) = map_index(old_to_new, old_idx) {
+                    dst.push(Inline::Link {
+                        target: LinkTarget::Internal(new_idx),
+                        inlines,
+                    });
+                } else {
+                    append_inlines(dst, inlines);
+                }
+            }
+            Inline::Link {
+                target,
+                mut inlines,
+            } => {
+                patch_inlines(&mut inlines, old_to_new);
+                dst.push(Inline::Link { target, inlines });
+            }
+            Inline::Text { text, style } => push_text(dst, &text, style),
+            other => dst.push(other),
+        }
+    }
+}
+
 struct ResolveCtx<'a> {
-    anchors: &'a HashMap<String, usize>,
-    notes: &'a HashMap<String, Vec<DraftNode>>,
+    raw_anchors: &'a HashMap<String, usize>,
+    note_ids: &'a HashSet<String>,
     binaries: &'a mut BinaryStore,
     used_notes: Vec<String>,
     used_notes_set: HashSet<String>,
@@ -188,47 +223,6 @@ impl ResolveCtx<'_> {
         })
     }
 
-    fn resolve_block_ref(&mut self, block: &DraftBlock) -> Option<Block> {
-        Some(match block {
-            DraftBlock::Heading { level, inlines } => Block::Heading {
-                level: *level,
-                inlines: self.resolve_inlines(inlines.clone()),
-            },
-            DraftBlock::Paragraph { inlines } => Block::Paragraph {
-                inlines: self.resolve_inlines(inlines.clone()),
-            },
-            DraftBlock::Quote { blocks } => {
-                let resolved: Vec<BlockNode> = blocks
-                    .iter()
-                    .filter_map(|n| self.resolve_block_ref(&n.block))
-                    .map(|block| BlockNode { block, src: None })
-                    .collect();
-                if resolved.is_empty() {
-                    return None;
-                }
-                Block::Quote { blocks: resolved }
-            }
-            DraftBlock::Figure { href, caption } => {
-                let image = self.binaries.load(href)?;
-                Block::Figure {
-                    image,
-                    caption: self.resolve_inlines(caption.clone()),
-                }
-            }
-            DraftBlock::Table { rows } => Block::Table(Table {
-                rows: rows
-                    .iter()
-                    .map(|row| {
-                        row.iter()
-                            .map(|cell| self.resolve_inlines(cell.clone()))
-                            .collect()
-                    })
-                    .collect(),
-            }),
-            DraftBlock::Separator => Block::Separator,
-        })
-    }
-
     fn resolve_inlines(&mut self, draft: Vec<DraftInline>) -> Vec<Inline> {
         let mut out = Vec::new();
         for item in draft {
@@ -248,7 +242,7 @@ impl ResolveCtx<'_> {
                     inlines,
                 } => {
                     if let Some(frag) = href.strip_prefix('#') {
-                        if is_note && self.notes.contains_key(frag) {
+                        if is_note && self.note_ids.contains(frag) {
                             let label = collapse(&plain_resolved(&self.resolve_inlines(inlines)));
                             let label = if label.is_empty() {
                                 frag.to_owned()
@@ -265,10 +259,10 @@ impl ResolveCtx<'_> {
                             continue;
                         }
                         let resolved = self.resolve_inlines(inlines);
-                        if let Some(&idx) = self.anchors.get(frag) {
+                        if let Some(&old_idx) = self.raw_anchors.get(frag) {
                             if !resolved.is_empty() {
                                 out.push(Inline::Link {
-                                    target: LinkTarget::Internal(idx),
+                                    target: LinkTarget::Internal(old_idx),
                                     inlines: resolved,
                                 });
                             }
