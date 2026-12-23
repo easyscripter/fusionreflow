@@ -28,9 +28,13 @@ Future<LibraryHarness> pumpLibrary(
   Size size = const Size(390, 844),
   ImportSource? picked = epubSource,
   Exception? watchError,
+  bool pdfSupported = false,
 }) async {
   final bookRepo = FakeBookRepository(books)..watchError = watchError;
-  final importRepo = FakeImportRepository(picked: picked);
+  final importRepo = FakeImportRepository(
+    picked: picked,
+    pdfSupported: pdfSupported,
+  );
   await pumpApp(tester, size: size, books: bookRepo, imports: importRepo);
   return (books: bookRepo, imports: importRepo);
 }

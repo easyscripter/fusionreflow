@@ -266,6 +266,12 @@ abstract class AppLocalizations {
   /// **'Add an EPUB or FB2 file. Books are read on your device and never sent anywhere.'**
   String get libraryEmptyMessage;
 
+  /// No description provided for @libraryEmptyMessageWithPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a PDF, EPUB, or FB2 file. Books stay on your device and are never uploaded.'**
+  String get libraryEmptyMessageWithPdf;
+
   /// No description provided for @libraryEmptyHint.
   ///
   /// In en, this message translates to:
@@ -277,6 +283,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'EPUB · FB2 · FB2.ZIP'**
   String get libraryEmptyFormats;
+
+  /// No description provided for @libraryEmptyFormatsWithPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF · EPUB · FB2 · FB2.ZIP'**
+  String get libraryEmptyFormatsWithPdf;
 
   /// No description provided for @libraryAdd.
   ///
@@ -493,6 +505,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'EPUB, FB2, FB2.ZIP'**
   String get importSheetFormats;
+
+  /// No description provided for @importSheetFormatsWithPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF, EPUB, FB2, FB2.ZIP'**
+  String get importSheetFormatsWithPdf;
 
   /// No description provided for @importSheetNote.
   ///

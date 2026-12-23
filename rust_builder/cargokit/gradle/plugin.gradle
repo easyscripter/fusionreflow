@@ -47,6 +47,10 @@ abstract class CargoKitBuildTask extends DefaultTask {
     @Input
     List<String> targetPlatforms
 
+    @Optional
+    @Input
+    String converterDir = System.getenv("FUSIONREFLOW_CONVERTER_DIR") ?: ""
+
     @TaskAction
     def build() {
         if (project.cargokit.manifestDir == null) {
@@ -85,6 +89,7 @@ abstract class CargoKitBuildTask extends DefaultTask {
             environment "CARGOKIT_MIN_SDK_VERSION", minSdkVersion
             environment "CARGOKIT_TARGET_PLATFORMS", targetPlatforms.join(",")
             environment "CARGOKIT_JAVA_HOME", System.properties['java.home']
+            environment "FUSIONREFLOW_CONVERTER_DIR", converterDir
         }
     }
 }
@@ -148,6 +153,10 @@ class CargoKitPlugin implements Plugin<Project> {
             if (buildType == "debug") {
                 platforms.add("android-x86")
                 platforms.add("android-x64")
+            }
+            final converterDirEnv = System.getenv("FUSIONREFLOW_CONVERTER_DIR") ?: ""
+            if (buildType == "release" || buildType == "profile" || !converterDirEnv.trim().isEmpty()) {
+                platforms = ["android-arm64"]
             }
 
             // The task name depends on plugin properties, which are not available

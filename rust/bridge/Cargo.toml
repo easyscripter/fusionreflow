@@ -13,10 +13,11 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 [features]
 default = []
 # PDF import support (disabled by default).
-pdf = []
+pdf = ["dep:flow-pdf"]
 
 [dependencies]
 flow-core = { path = "../flow-core" }
+flow-pdf = { version = "0.1.0", optional = true }
 flutter_rust_bridge = "=2.13.0"
 
 [lints]

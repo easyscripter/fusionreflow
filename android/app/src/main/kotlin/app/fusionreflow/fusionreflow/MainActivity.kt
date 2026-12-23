@@ -3,6 +3,9 @@ package app.fusionreflow.fusionreflow
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.result.contract.ActivityResultContracts
+import java.io.DataInputStream
+import java.io.FileNotFoundException
+import java.util.concurrent.Executors
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -18,6 +21,12 @@ import io.flutter.plugin.common.MethodChannel
  */
 class MainActivity : FlutterFragmentActivity() {
     private var pendingPick: MethodChannel.Result? = null
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+
+    override fun onDestroy() {
+        ioExecutor.shutdown()
+        super.onDestroy()
+    }
 
     // У FB2 на Android часто нет MIME-типа, поэтому выбор открыт для любых файлов.
     private val openDocument =
@@ -45,6 +54,7 @@ class MainActivity : FlutterFragmentActivity() {
         when (call.method) {
             DocumentChannel.METHOD_PICK -> pick(result)
             DocumentChannel.METHOD_OPEN_FD -> openFd(call.argument<String>(DocumentChannel.ARG_URI), result)
+            DocumentChannel.METHOD_LOAD_PDF_MODEL -> loadPdfModel(result)
             else -> result.notImplemented()
         }
     }
@@ -97,6 +107,41 @@ class MainActivity : FlutterFragmentActivity() {
             }
         } catch (e: Exception) {
             result.error(DocumentChannel.ERROR_NO_ACCESS, e.message, null)
+        }
+    }
+
+    /** Читает байты ONNX-модели раскладки PDF из assets в фоновом потоке; null в открытой сборке. */
+    private fun loadPdfModel(result: MethodChannel.Result) {
+        ioExecutor.execute {
+            try {
+                val bytes = readAssetBytesExact("models/egret_medium_int8.onnx")
+                runOnUiThread { result.success(bytes) }
+            } catch (_: FileNotFoundException) {
+                runOnUiThread { result.success(null) }
+            } catch (t: Throwable) {
+                runOnUiThread { result.error(DocumentChannel.ERROR_NO_FILE, t.message, null) }
+            }
+        }
+    }
+
+    private fun readAssetBytesExact(assetPath: String): ByteArray {
+        return try {
+            assets.openFd(assetPath).use { afd ->
+                val length = afd.length
+                if (length in 0..Int.MAX_VALUE.toLong()) {
+                    val buffer = ByteArray(length.toInt())
+                    afd.createInputStream().use { input ->
+                        DataInputStream(input).readFully(buffer)
+                    }
+                    buffer
+                } else {
+                    assets.open(assetPath).use { it.readBytes() }
+                }
+            }
+        } catch (e: FileNotFoundException) {
+            throw e
+        } catch (_: Exception) {
+            assets.open(assetPath).use { it.readBytes() }
         }
     }
 }

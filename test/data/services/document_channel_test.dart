@@ -21,6 +21,7 @@ void main() {
       'CHANNEL': DocumentChannel.name,
       'METHOD_PICK': DocumentChannel.methodPick,
       'METHOD_OPEN_FD': DocumentChannel.methodOpenFd,
+      'METHOD_LOAD_PDF_MODEL': DocumentChannel.methodLoadPdfModel,
       'ARG_URI': DocumentChannel.argUri,
       'KEY_URI': DocumentChannel.keyUri,
       'KEY_NAME': DocumentChannel.keyName,

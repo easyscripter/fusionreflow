@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:fusionreflow/data/repositories/import_repository.dart';
 import 'package:fusionreflow/l10n/app_localizations.dart';
 import 'package:fusionreflow/ui/core/theme/app_icons.dart';
 
 /// Пустая библиотека: что добавить и как (макет `library-empty`).
-class LibraryEmptyView extends StatelessWidget {
+class LibraryEmptyView extends ConsumerWidget {
   /// Creates the view.
   const new({super.key});
 
@@ -22,8 +24,9 @@ class LibraryEmptyView extends StatelessWidget {
   static const double _formatsSize = 12.5;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final pdfSupported = ref.watch(importRepositoryProvider).pdfSupported;
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final body = theme.textTheme.bodyLarge?.copyWith(color: muted);
@@ -61,7 +64,9 @@ class LibraryEmptyView extends StatelessWidget {
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: _textMaxWidth),
               child: Text(
-                l10n.libraryEmptyMessage,
+                pdfSupported
+                    ? l10n.libraryEmptyMessageWithPdf
+                    : l10n.libraryEmptyMessage,
                 textAlign: TextAlign.center,
                 style: body,
               ),
@@ -74,7 +79,9 @@ class LibraryEmptyView extends StatelessWidget {
             ),
             const SizedBox(height: _gap),
             Text(
-              l10n.libraryEmptyFormats,
+              pdfSupported
+                  ? l10n.libraryEmptyFormatsWithPdf
+                  : l10n.libraryEmptyFormats,
               textAlign: TextAlign.center,
               style: body?.copyWith(fontSize: _formatsSize),
             ),

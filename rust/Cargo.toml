@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["flow-core", "bridge"]
+exclude = ["flow-pdf-stub"]
 
 [workspace.package]
 version = "0.3.0"

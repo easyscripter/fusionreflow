@@ -14,6 +14,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    androidResources {
+        noCompress += "onnx"
+    }
+
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "app.fusionreflow.fusionreflow"
@@ -74,4 +78,49 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// Proprietary PDF converter artifacts are staged exclusively under build/ so
+// open builds and git stay completely free of closed libraries and models.
+val converterDirEnv = System.getenv("FUSIONREFLOW_CONVERTER_DIR")?.takeIf { it.isNotBlank() }
+if (converterDirEnv != null) {
+    val rawConverterDir = File(converterDirEnv.trim())
+    val converterDir = (if (rawConverterDir.isAbsolute) {
+        rawConverterDir
+    } else {
+        File(rootProject.projectDir.parentFile, converterDirEnv.trim())
+    }).canonicalFile
+    val pdfGenDir = layout.buildDirectory.dir("generated/pdf_converter").get().asFile
+    val libPdfium = File(converterDir, "third_party/pdfium/android-arm64/lib/libpdfium.so")
+    val libOrt = File(converterDir, "third_party/onnxruntime/android-arm64/libonnxruntime.so")
+    val modelOnnx = File(converterDir, "third_party/models/egret_medium_int8.onnx")
+
+    val preparePdfConverterArtifacts = tasks.register("preparePdfConverterArtifacts") {
+        inputs.files(libPdfium, libOrt, modelOnnx)
+        outputs.dir(pdfGenDir)
+        doLast {
+            for (artifact in listOf(libPdfium, libOrt, modelOnnx)) {
+                if (!artifact.isFile) {
+                    throw GradleException(
+                        "Missing PDF converter artifact: ${artifact.absolutePath}",
+                    )
+                }
+            }
+            pdfGenDir.deleteRecursively()
+            val jniDir = File(pdfGenDir, "jniLibs/arm64-v8a").apply { mkdirs() }
+            val assetsDir = File(pdfGenDir, "assets/models").apply { mkdirs() }
+            libPdfium.copyTo(File(jniDir, "libpdfium.so"), overwrite = true)
+            libOrt.copyTo(File(jniDir, "libonnxruntime.so"), overwrite = true)
+            modelOnnx.copyTo(File(assetsDir, "egret_medium_int8.onnx"), overwrite = true)
+        }
+    }
+
+    android.sourceSets["main"].apply {
+        jniLibs.srcDir(File(pdfGenDir, "jniLibs"))
+        assets.srcDir(File(pdfGenDir, "assets"))
+    }
+
+    tasks.named("preBuild") {
+        dependsOn(preparePdfConverterArtifacts)
+    }
 }

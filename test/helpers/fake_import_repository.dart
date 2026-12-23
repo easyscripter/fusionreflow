@@ -7,7 +7,11 @@ import 'package:fusionreflow/domain/models/import_update.dart';
 /// [ImportRepository] a test drives by hand through [current].
 class FakeImportRepository implements ImportRepository {
   /// Creates the fake; [picked] is what [pick] returns.
-  new({this.picked});
+  new({this.picked, this.pdfSupported = false});
+
+  /// Whether PDF import is supported in this fake build.
+  @override
+  bool pdfSupported;
 
   /// Result of [pick].
   ImportSource? picked;

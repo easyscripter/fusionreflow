@@ -100,6 +100,26 @@ class FakeRustCoreService implements RustCoreService {
     return importEvents.stream;
   }
 
+  /// Return value of [pdfSupported].
+  bool pdfSupportedValue = false;
+
+  /// Bytes passed to [initPdfModel].
+  final List<Uint8List> initPdfModelCalls = [];
+
+  /// Thrown by [initPdfModel] when set.
+  Object? initPdfModelError;
+
+  @override
+  bool pdfSupported() => pdfSupportedValue;
+
+  @override
+  Future<void> initPdfModel(Uint8List bytes) async {
+    initPdfModelCalls.add(bytes);
+    final error = initPdfModelError;
+    // ignore: only_throw_errors (tests throw Errors and Exceptions alike)
+    if (error != null) throw error;
+  }
+
   @override
   Future<void> cancelImport(int jobId) async => cancelled.add(jobId);
 }

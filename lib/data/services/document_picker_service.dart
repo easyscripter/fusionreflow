@@ -33,6 +33,10 @@ class DocumentPickerService {
     if (fd == null) throw PlatformException(code: DocumentChannel.errorNoFd);
     return fd;
   }
+
+  /// Читает байты ONNX-модели раскладки PDF из assets; null в открытой сборке.
+  Future<Uint8List?> loadPdfModel() =>
+      _channel.invokeMethod<Uint8List>(DocumentChannel.methodLoadPdfModel);
 }
 
 /// Provides the [DocumentPickerService].

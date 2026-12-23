@@ -59,4 +59,25 @@ void main() {
       throwsA(isA<PlatformException>()),
     );
   });
+
+  test('document_picker_load_pdf_model_returns_bytes_or_null', () async {
+    final model = Uint8List.fromList([1, 2, 3]);
+    _handle((call) async {
+      expect(call.method, DocumentChannel.methodLoadPdfModel);
+      return model;
+    });
+    expect(await const DocumentPickerService().loadPdfModel(), model);
+
+    _handle((call) async => null);
+    expect(await const DocumentPickerService().loadPdfModel(), isNull);
+
+    _handle(
+      (call) async =>
+          throw PlatformException(code: DocumentChannel.errorNoFile),
+    );
+    await expectLater(
+      const DocumentPickerService().loadPdfModel(),
+      throwsA(isA<PlatformException>()),
+    );
+  });
 }

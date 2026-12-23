@@ -116,4 +116,60 @@ void main() {
     expect(h.imports.pickCalls, 1);
     semantics.dispose();
   });
+
+  testWidgets('library_empty_and_sheet_show_pdf_when_supported', (
+    tester,
+  ) async {
+    await pumpLibrary(tester, pdfSupported: true);
+
+    expect(find.text('PDF · EPUB · FB2 · FB2.ZIP'), findsOneWidget);
+    expect(
+      find.text(
+        'Добавьте файл PDF, EPUB или FB2. Книги читаются на устройстве и '
+        'никуда не отправляются.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('add_book')));
+    await tester.pumpAndSettle();
+    expect(find.text('PDF, EPUB, FB2, FB2.ZIP'), findsOneWidget);
+  });
+
+  testWidgets('library_empty_and_sheet_hide_pdf_when_unsupported', (
+    tester,
+  ) async {
+    await pumpLibrary(tester);
+
+    expect(find.text('EPUB · FB2 · FB2.ZIP'), findsOneWidget);
+    expect(find.textContaining('PDF'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('add_book')));
+    await tester.pumpAndSettle();
+    expect(find.text('EPUB, FB2, FB2.ZIP'), findsOneWidget);
+    expect(find.textContaining('PDF'), findsNothing);
+  });
+
+  testWidgets('english locale shows pdf strings when supported', (
+    tester,
+  ) async {
+    await pumpLibrary(tester, pdfSupported: true);
+    tester.platformDispatcher
+      ..localeTestValue = const Locale('en')
+      ..localesTestValue = const [Locale('en')];
+    await tester.pumpAndSettle();
+
+    expect(find.text('PDF · EPUB · FB2 · FB2.ZIP'), findsOneWidget);
+    expect(
+      find.text(
+        'Add a PDF, EPUB, or FB2 file. Books stay on your device and are '
+        'never uploaded.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('add_book')));
+    await tester.pumpAndSettle();
+    expect(find.text('PDF, EPUB, FB2, FB2.ZIP'), findsOneWidget);
+  });
 }

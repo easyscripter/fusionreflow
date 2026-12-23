@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fusionreflow/data/repositories/import_repository.dart';
 import 'package:fusionreflow/l10n/app_localizations.dart';
 import 'package:fusionreflow/ui/core/theme/app_dimens.dart';
 import 'package:fusionreflow/ui/core/theme/app_icons.dart';
@@ -26,6 +27,7 @@ class AddBookSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final pdfSupported = ref.watch(importRepositoryProvider).pdfSupported;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return SafeArea(
@@ -88,7 +90,9 @@ class AddBookSheet extends ConsumerWidget {
                                 ),
                               ),
                               Text(
-                                l10n.importSheetFormats,
+                                pdfSupported
+                                    ? l10n.importSheetFormatsWithPdf
+                                    : l10n.importSheetFormats,
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: scheme.onSurfaceVariant,
                                 ),

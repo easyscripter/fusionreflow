@@ -16,9 +16,10 @@ class BridgeImportStarted extends BridgeImportEvent {
 
 /// Ход конвертации.
 class BridgeImportProgress extends BridgeImportEvent {
-  const new({required this.done, required this.total});
+  const new({required this.done, required this.total, this.assembling = false});
   final int done;
   final int total;
+  final bool assembling;
 }
 
 /// Готовая книга (CBOR).

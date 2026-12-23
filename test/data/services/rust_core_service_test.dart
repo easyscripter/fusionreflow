@@ -25,7 +25,17 @@ class _FakeRustLibApi implements RustLibApi {
   final List<List<int>> contentCalls = [];
   final List<(int, SourceKind)> importCalls = [];
   final List<int> cancelCalls = [];
+  final List<List<int>> initPdfModelCalls = [];
+  bool pdfSupportedValue = false;
   List<ImportEvent> importEvents = const [];
+
+  @override
+  bool crateApiImportPdfSupported() => pdfSupportedValue;
+
+  @override
+  Future<void> crateApiImportInitPdfModel({required List<int> bytes}) async {
+    initPdfModelCalls.add(bytes);
+  }
 
   @override
   Stream<ImportEvent> crateApiImportImportBook({
@@ -222,6 +232,43 @@ void main() {
   test('cancelImport delegates to bridge', () async {
     await RustCoreService().cancelImport(9);
     expect(api.cancelCalls, [9]);
+  });
+
+  test('pdfSupported and initPdfModel delegate to bridge', () async {
+    final service = RustCoreService();
+    expect(service.pdfSupported(), isFalse);
+    api.pdfSupportedValue = true;
+    expect(service.pdfSupported(), isTrue);
+
+    final bytes = Uint8List.fromList([9, 8, 7]);
+    await service.initPdfModel(bytes);
+    expect(api.initPdfModelCalls, [bytes]);
+  });
+
+  test('rust_core_service_maps_sampling_and_pages_progress', () async {
+    api.importEvents = const [
+      ImportEvent.progress(Progress(stage: Stage.sampling, done: 3, total: 12)),
+      ImportEvent.progress(Progress(stage: Stage.pages, done: 5, total: 200)),
+      ImportEvent.progress(
+        Progress(stage: Stage.assembling, done: 1, total: 1),
+      ),
+    ];
+    final events = await RustCoreService()
+        .importBook(5, BookFormat.pdf)
+        .cast<BridgeImportProgress>()
+        .toList();
+    expect(
+      (events[0].done, events[0].total, events[0].assembling),
+      (0, 0, false),
+    );
+    expect(
+      (events[1].done, events[1].total, events[1].assembling),
+      (5, 200, false),
+    );
+    expect(
+      (events[2].done, events[2].total, events[2].assembling),
+      (1, 1, true),
+    );
   });
 
   test('rustCoreServiceProvider provides a RustCoreService', () {
