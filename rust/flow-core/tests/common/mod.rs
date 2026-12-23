@@ -9,3 +9,4 @@
 )]
 
 pub mod epub;
+pub mod fb2;
