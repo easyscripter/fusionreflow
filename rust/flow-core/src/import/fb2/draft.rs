@@ -195,6 +195,27 @@ pub(super) fn plain_draft_inlines(inlines: &[DraftInline]) -> String {
     out
 }
 
+pub(super) struct TitleAccum {
+    pub level: u8,
+    pub for_toc: bool,
+    pub toc_level: u8,
+    pub as_bold_para: bool,
+    pub base_style: Style,
+    pub inlines: Vec<DraftInline>,
+    pub anchors: Vec<String>,
+}
+
+pub(super) struct StanzaAccum {
+    pub inlines: Vec<DraftInline>,
+    pub anchors: Vec<String>,
+}
+
+pub(super) struct TableAccum {
+    pub rows: Vec<Vec<Vec<DraftInline>>>,
+    pub cur_row: Vec<Vec<DraftInline>>,
+    pub anchors: Vec<String>,
+}
+
 pub(super) fn pop_trailing_separators(blocks: &mut Vec<DraftNode>) {
     while matches!(
         blocks.last(),

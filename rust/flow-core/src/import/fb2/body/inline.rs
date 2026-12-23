@@ -1,9 +1,12 @@
 //! Inline-level XML event handling for FB2 `<body>` paragraphs, titles, stanzas, and table cells.
 use quick_xml::events::BytesStart;
 
-use super::super::draft::{DraftBlock, DraftInline, DraftNode, InlineState};
+use super::super::draft::{
+    plain_draft_inlines, trim_inlines, DraftBlock, DraftInline, DraftNode, DraftToc, InlineState,
+    TitleAccum,
+};
 use super::{BodyParser, MAX_DEPTH};
-use crate::import::xml::attr;
+use crate::import::xml::{attr, collapse};
 use crate::model::{Script, Style};
 
 pub(super) enum InlineTarget {
@@ -191,5 +194,98 @@ impl BodyParser {
                 });
             }
         }
+    }
+
+    pub(super) fn start_title(&mut self) {
+        if self.stanza.is_some() {
+            self.title = Some(TitleAccum {
+                level: 4,
+                for_toc: false,
+                toc_level: 1,
+                as_bold_para: true,
+                base_style: Style {
+                    bold: true,
+                    ..Style::default()
+                },
+                inlines: Vec::new(),
+                anchors: std::mem::take(&mut self.pending_anchors),
+            });
+            return;
+        }
+        let in_quote = !self.containers.is_empty();
+        let level = if in_quote {
+            u8::try_from(self.section_depth.saturating_add(1).min(4)).unwrap_or(4)
+        } else {
+            u8::try_from(self.section_depth.clamp(1, 4)).unwrap_or(4)
+        };
+        let toc_level = u8::try_from(self.section_depth.clamp(1, 255)).unwrap_or(255);
+        self.title = Some(TitleAccum {
+            level,
+            for_toc: !self.is_notes_body && !in_quote && self.section_depth > 0,
+            toc_level,
+            as_bold_para: false,
+            base_style: Style::default(),
+            inlines: Vec::new(),
+            anchors: std::mem::take(&mut self.pending_anchors),
+        });
+    }
+
+    pub(super) fn finish_title(&mut self) {
+        let Some(title) = self.title.take() else {
+            return;
+        };
+        let mut inlines = title.inlines;
+        trim_inlines(&mut inlines);
+        if inlines.is_empty() {
+            return;
+        }
+        if title.as_bold_para {
+            self.push_node(DraftNode {
+                anchors: title.anchors,
+                block: DraftBlock::Paragraph { inlines },
+            });
+            return;
+        }
+        let toc_title = collapse(&plain_draft_inlines(&inlines));
+        let block_idx = self.out.blocks.len();
+        let should_toc = title.for_toc && !toc_title.is_empty();
+        self.push_node(DraftNode {
+            anchors: title.anchors,
+            block: DraftBlock::Heading {
+                level: title.level,
+                inlines,
+            },
+        });
+        if should_toc {
+            self.out.toc.push(DraftToc {
+                level: title.toc_level,
+                title: toc_title,
+                block_idx,
+            });
+        }
+    }
+
+    pub(super) fn push_block_image(&mut self, e: &BytesStart<'_>) {
+        let Some(href) = attr(e, "href")
+            .map(|s| s.trim().to_owned())
+            .filter(|s| !s.is_empty())
+        else {
+            return;
+        };
+        let caption = attr(e, "title")
+            .map(|t| collapse(&t))
+            .filter(|t| !t.is_empty())
+            .map(|text| {
+                vec![DraftInline::Text {
+                    text,
+                    style: Style::default(),
+                }]
+            })
+            .unwrap_or_default();
+        let anchors = std::mem::take(&mut self.pending_anchors);
+        self.push_node(DraftNode {
+            anchors,
+            block: DraftBlock::Figure { href, caption },
+        });
     }
 }
