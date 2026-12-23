@@ -37,93 +37,90 @@ impl Converter for Fb2Converter {
         progress: &mut dyn FnMut(Progress),
         cancel: &CancelToken,
     ) -> Result<Book, ImportError> {
-        self.convert_with(src, kind, progress, cancel, Limits::DEFAULT)
+        convert_with_limits(src, kind, progress, cancel, Limits::DEFAULT)
     }
 }
 
-impl Fb2Converter {
-    /// [`Converter::convert`] with explicit size limits (small ones in tests).
-    fn convert_with(
-        &self,
-        src: &mut dyn ReadSeek,
-        kind: SourceKind,
-        progress: &mut dyn FnMut(Progress),
-        cancel: &CancelToken,
-        limits: Limits,
-    ) -> Result<Book, ImportError> {
-        if !matches!(kind, SourceKind::Fb2 | SourceKind::Fb2Zip) {
-            return Err(ImportError::Unsupported(kind));
-        }
-        if cancel.is_cancelled() {
-            return Err(ImportError::Cancelled);
-        }
-
-        let source_hash = hash_source(src, "fb2")?;
-        let raw_bytes = match kind {
-            SourceKind::Fb2 => read_fb2_stream(src, limits.entry)?,
-            SourceKind::Fb2Zip => read_fb2_from_zip(src, limits)?,
-            _ => return Err(ImportError::Unsupported(kind)),
-        };
-        let xml_text = decode_fb2_bytes(&raw_bytes);
-        progress(Progress {
-            stage: Stage::Pages,
-            done: 1,
-            total: TOTAL_STAGES,
-        });
-        if cancel.is_cancelled() {
-            return Err(ImportError::Cancelled);
-        }
-
-        let (fb2_meta, parsed, binaries) = parse_document(&xml_text, cancel)?;
-        progress(Progress {
-            stage: Stage::Pages,
-            done: 2,
-            total: TOTAL_STAGES,
-        });
-        if cancel.is_cancelled() {
-            return Err(ImportError::Cancelled);
-        }
-
-        let hyphenator = if hyphenation_applies(fb2_meta.language.as_deref()) {
-            Some(
-                Hyphenator::new()
-                    .map_err(|e| corrupted(format!("fb2: hyphenation dictionary: {e}")))?,
-            )
-        } else {
-            None
-        };
-        let resolved = resolve::resolve(
-            parsed,
-            fb2_meta.cover_href.as_deref(),
-            binaries,
-            hyphenator.as_ref(),
-        );
-        if resolved.blocks.is_empty() {
-            return Err(corrupted("fb2: no content"));
-        }
-
-        progress(Progress {
-            stage: Stage::Pages,
-            done: 3,
-            total: TOTAL_STAGES,
-        });
-
-        Ok(Book {
-            format_version: crate::FORMAT_VERSION,
-            converter_version: FB2_CONVERTER_VERSION.to_owned(),
-            source_hash,
-            meta: Meta {
-                title: fb2_meta.title,
-                authors: fb2_meta.authors,
-                language: fb2_meta.language,
-                cover: resolved.cover,
-                description: fb2_meta.description,
-            },
-            toc: resolved.toc,
-            blocks: resolved.blocks,
-            resources: resolved.resources,
-        })
+/// Core FB2 conversion entry point with explicit size limits (small ones in tests).
+fn convert_with_limits(
+    src: &mut dyn ReadSeek,
+    kind: SourceKind,
+    progress: &mut dyn FnMut(Progress),
+    cancel: &CancelToken,
+    limits: Limits,
+) -> Result<Book, ImportError> {
+    if !matches!(kind, SourceKind::Fb2 | SourceKind::Fb2Zip) {
+        return Err(ImportError::Unsupported(kind));
     }
+    if cancel.is_cancelled() {
+        return Err(ImportError::Cancelled);
+    }
+
+    let source_hash = hash_source(src, "fb2")?;
+    let raw_bytes = match kind {
+        SourceKind::Fb2 => read_fb2_stream(src, limits.entry)?,
+        SourceKind::Fb2Zip => read_fb2_from_zip(src, limits)?,
+        _ => return Err(ImportError::Unsupported(kind)),
+    };
+    let xml_text = decode_fb2_bytes(&raw_bytes);
+    progress(Progress {
+        stage: Stage::Pages,
+        done: 1,
+        total: TOTAL_STAGES,
+    });
+    if cancel.is_cancelled() {
+        return Err(ImportError::Cancelled);
+    }
+
+    let (fb2_meta, parsed, binaries) = parse_document(&xml_text, cancel)?;
+    progress(Progress {
+        stage: Stage::Pages,
+        done: 2,
+        total: TOTAL_STAGES,
+    });
+    if cancel.is_cancelled() {
+        return Err(ImportError::Cancelled);
+    }
+
+    let hyphenator = if hyphenation_applies(fb2_meta.language.as_deref()) {
+        Some(
+            Hyphenator::new()
+                .map_err(|e| corrupted(format!("fb2: hyphenation dictionary: {e}")))?,
+        )
+    } else {
+        None
+    };
+    let resolved = resolve::resolve(
+        parsed,
+        fb2_meta.cover_href.as_deref(),
+        binaries,
+        hyphenator.as_ref(),
+    );
+    if resolved.blocks.is_empty() {
+        return Err(corrupted("fb2: no content"));
+    }
+
+    progress(Progress {
+        stage: Stage::Pages,
+        done: 3,
+        total: TOTAL_STAGES,
+    });
+
+    Ok(Book {
+        format_version: crate::FORMAT_VERSION,
+        converter_version: FB2_CONVERTER_VERSION.to_owned(),
+        source_hash,
+        meta: Meta {
+            title: fb2_meta.title,
+            authors: fb2_meta.authors,
+            language: fb2_meta.language,
+            cover: resolved.cover,
+            description: fb2_meta.description,
+        },
+        toc: resolved.toc,
+        blocks: resolved.blocks,
+        resources: resolved.resources,
+    })
 }
 
 fn read_fb2_stream(src: &mut dyn ReadSeek, max_bytes: u64) -> Result<Vec<u8>, ImportError> {
@@ -279,15 +276,14 @@ mod tests {
             entry: 20,
             ..Limits::DEFAULT
         };
-        let err = Fb2Converter
-            .convert_with(
-                &mut Cursor::new(xml.to_vec()),
-                SourceKind::Fb2,
-                &mut |_| {},
-                &CancelToken::new(),
-                limits,
-            )
-            .expect_err("must reject oversized fb2");
+        let err = convert_with_limits(
+            &mut Cursor::new(xml.to_vec()),
+            SourceKind::Fb2,
+            &mut |_| {},
+            &CancelToken::new(),
+            limits,
+        )
+        .expect_err("must reject oversized fb2");
         assert_eq!(err, corrupted("fb2: file too large"));
     }
 
@@ -303,15 +299,14 @@ mod tests {
             entry: 20,
             ..Limits::DEFAULT
         };
-        let err = Fb2Converter
-            .convert_with(
-                &mut Cursor::new(bytes),
-                SourceKind::Fb2Zip,
-                &mut |_| {},
-                &CancelToken::new(),
-                limits,
-            )
-            .expect_err("must reject oversized entry");
+        let err = convert_with_limits(
+            &mut Cursor::new(bytes),
+            SourceKind::Fb2Zip,
+            &mut |_| {},
+            &CancelToken::new(),
+            limits,
+        )
+        .expect_err("must reject oversized entry");
         assert_eq!(err, corrupted("fb2: entry too large"));
     }
 }
