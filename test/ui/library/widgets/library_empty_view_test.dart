@@ -31,4 +31,14 @@ void main() {
     final message = find.textContaining('Добавьте файл EPUB или FB2');
     expect(tester.getSize(message).width, lessThanOrEqualTo(290));
   });
+
+  testWidgets('empty view shows pdf formats when supported', (tester) async {
+    await pumpLibrary(tester, pdfSupported: true);
+
+    expect(find.text('PDF · EPUB · FB2 · FB2.ZIP'), findsOneWidget);
+    expect(
+      find.textContaining('Добавьте файл PDF, EPUB или FB2'),
+      findsOneWidget,
+    );
+  });
 }

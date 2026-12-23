@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:fusionreflow/data/services/bridge_import_event.dart';
 import 'package:fusionreflow/data/services/document_channel.dart';
 import 'package:fusionreflow/data/services/document_picker_service.dart';
 import 'package:fusionreflow/data/services/rust_core_service.dart';
+import 'package:fusionreflow/domain/models/book_format.dart';
 import 'package:fusionreflow/domain/models/import_source.dart';
 import 'package:fusionreflow/domain/models/import_update.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -13,6 +15,9 @@ part 'import_repository.g.dart';
 
 /// Выбор файла и конвертация его в книгу.
 abstract interface class ImportRepository {
+  /// Доступна ли конвертация PDF в текущей сборке (закрытый конвертер).
+  bool get pdfSupported;
+
   /// Системный выбор файла; null — выбор закрыт без файла (или уже открыт).
   /// Другие сбои канала выбора пробрасываются.
   Future<ImportSource?> pick();
@@ -39,7 +44,12 @@ class BridgeImportRepository implements ImportRepository {
 
   bool _running = false;
   bool _cancelRequested = false;
+  bool _pdfModelLoaded = false;
+  bool? _pdfSupported;
   int? _jobId;
+
+  @override
+  bool get pdfSupported => _pdfSupported ??= _rust.pdfSupported();
 
   @override
   Future<ImportSource?> pick() async {
@@ -67,9 +77,35 @@ class BridgeImportRepository implements ImportRepository {
       yield const ImportUpdate.failed(ImportFailure.unsupportedFormat);
       return;
     }
-    _running = true; // cancel() во время openFd тоже должен сработать
+    _running =
+        true; // cancel() во время openFd/loadPdfModel тоже должен сработать
     _cancelRequested = false;
     _jobId = null;
+    if (format == BookFormat.pdf && pdfSupported && !_pdfModelLoaded) {
+      try {
+        final modelBytes = await _picker.loadPdfModel();
+        if (_cancelRequested) {
+          _running = false;
+          yield const ImportUpdate.failed(ImportFailure.cancelled);
+          return;
+        }
+        if (modelBytes == null) {
+          _pdfModelLoaded = true;
+        } else if (modelBytes.isNotEmpty) {
+          await _rust.initPdfModel(modelBytes);
+          _pdfModelLoaded = true;
+        }
+      } on Object catch (error) {
+        // Если модель отсутствует или не загрузилась — fallback в heuristic.
+        // `_pdfModelLoaded` остаётся false, чтобы повторить позже.
+        debugPrint('PDF layout model initialization failed: $error');
+      }
+      if (_cancelRequested) {
+        _running = false;
+        yield const ImportUpdate.failed(ImportFailure.cancelled);
+        return;
+      }
+    }
     final int fd;
     try {
       fd = await _picker.openFd(source.uri);
@@ -83,6 +119,7 @@ class BridgeImportRepository implements ImportRepository {
       return;
     }
     try {
+      var lastTotal = 0;
       // Мост принимает fd сразу: между openFd и importBook нет кода, который
       // может бросить.
       await for (final event in _rust.importBook(fd, format)) {
@@ -90,8 +127,17 @@ class BridgeImportRepository implements ImportRepository {
           case BridgeImportStarted(:final jobId):
             _jobId = jobId;
             if (_cancelRequested) unawaited(_rust.cancelImport(jobId));
-          case BridgeImportProgress(:final done, :final total):
-            yield ImportUpdate.progress(done: done, total: total);
+          case BridgeImportProgress(
+            :final done,
+            :final total,
+            :final assembling,
+          ):
+            if (assembling && lastTotal > 0) {
+              yield ImportUpdate.progress(done: lastTotal, total: lastTotal);
+            } else {
+              if (total > 0) lastTotal = total;
+              yield ImportUpdate.progress(done: done, total: total);
+            }
           case BridgeImportDone(:final bytes):
             yield ImportUpdate.converted(bytes);
             return;

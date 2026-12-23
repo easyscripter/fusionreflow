@@ -109,10 +109,17 @@ class AppLocalizationsRu extends AppLocalizations {
       'Добавьте файл EPUB или FB2. Книги читаются на устройстве и никуда не отправляются.';
 
   @override
+  String get libraryEmptyMessageWithPdf =>
+      'Добавьте файл PDF, EPUB или FB2. Книги читаются на устройстве и никуда не отправляются.';
+
+  @override
   String get libraryEmptyHint => 'Нажмите «Добавить» внизу справа';
 
   @override
   String get libraryEmptyFormats => 'EPUB · FB2 · FB2.ZIP';
+
+  @override
+  String get libraryEmptyFormatsWithPdf => 'PDF · EPUB · FB2 · FB2.ZIP';
 
   @override
   String get libraryAdd => 'Добавить';
@@ -245,6 +252,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get importSheetFormats => 'EPUB, FB2, FB2.ZIP';
+
+  @override
+  String get importSheetFormatsWithPdf => 'PDF, EPUB, FB2, FB2.ZIP';
 
   @override
   String get importSheetNote =>

@@ -19,6 +19,12 @@ const _epub = ImportSource(
   format: BookFormat.epub,
 );
 
+const _pdf = ImportSource(
+  uri: 'content://b',
+  name: 'b.pdf',
+  format: BookFormat.pdf,
+);
+
 void main() {
   late FakeDocumentPickerService picker;
   late FakeRustCoreService rustFake;
@@ -173,5 +179,169 @@ void main() {
       (c) => c.add(const BridgeImportFailed(ImportFailure.cancelled)),
     );
     expect(next, [const ImportUpdate.failed(ImportFailure.cancelled)]);
+  });
+
+  test('pdfSupported delegates to rust service and caches result', () {
+    expect(repo.pdfSupported, isFalse);
+    rustFake.pdfSupportedValue = true;
+    expect(repo.pdfSupported, isFalse);
+    final freshRepo = BridgeImportRepository(picker: picker, rust: rustFake);
+    expect(freshRepo.pdfSupported, isTrue);
+  });
+
+  test('pdfSupported false skips model loading for pdf', () async {
+    await run(
+      (c) => c.add(const BridgeImportFailed(ImportFailure.cancelled)),
+      _pdf,
+    );
+    expect(picker.loadPdfModelCalls, 0);
+    expect(rustFake.initPdfModelCalls, isEmpty);
+    expect(rustFake.importCalls, [(42, BookFormat.pdf)]);
+  });
+
+  test('import_repository_loads_pdf_model_once_before_pdf_import', () async {
+    rustFake.pdfSupportedValue = true;
+    picker.pdfModelBytes = Uint8List.fromList([1, 2, 3, 4]);
+
+    await run((c) => c.add(const BridgeImportFailed(ImportFailure.cancelled)));
+    expect(picker.loadPdfModelCalls, 0);
+    expect(rustFake.initPdfModelCalls, isEmpty);
+
+    rustFake.importEvents = StreamController<BridgeImportEvent>();
+    await run(
+      (c) => c.add(const BridgeImportFailed(ImportFailure.cancelled)),
+      _pdf,
+    );
+    expect(picker.loadPdfModelCalls, 1);
+    expect(rustFake.initPdfModelCalls, [picker.pdfModelBytes]);
+
+    rustFake.importEvents = StreamController<BridgeImportEvent>();
+    await run(
+      (c) => c.add(const BridgeImportFailed(ImportFailure.cancelled)),
+      _pdf,
+    );
+    expect(picker.loadPdfModelCalls, 1);
+    expect(rustFake.initPdfModelCalls, hasLength(1));
+  });
+
+  test(
+    'import_repository_falls_back_when_pdf_model_missing_or_fails',
+    () async {
+      rustFake.pdfSupportedValue = true;
+      picker.pdfModelBytes = null;
+
+      await run(
+        (c) => c.add(const BridgeImportFailed(ImportFailure.cancelled)),
+        _pdf,
+      );
+      expect(picker.loadPdfModelCalls, 1);
+      expect(rustFake.initPdfModelCalls, isEmpty);
+      expect(rustFake.importCalls, [(42, BookFormat.pdf)]);
+
+      // Fresh repo where loadPdfModel throws: falls back and retries next time.
+      picker = FakeDocumentPickerService()
+        ..loadPdfModelError = StateError('io failed');
+      rustFake = FakeRustCoreService()..pdfSupportedValue = true;
+      repo = BridgeImportRepository(picker: picker, rust: rustFake);
+
+      await run(
+        (c) => c.add(const BridgeImportFailed(ImportFailure.cancelled)),
+        _pdf,
+      );
+      expect(picker.loadPdfModelCalls, 1);
+      expect(rustFake.initPdfModelCalls, isEmpty);
+      expect(rustFake.importCalls, [(42, BookFormat.pdf)]);
+
+      picker
+        ..loadPdfModelError = null
+        ..pdfModelBytes = Uint8List.fromList([5, 6]);
+      rustFake.importEvents = StreamController<BridgeImportEvent>();
+      await run(
+        (c) => c.add(const BridgeImportFailed(ImportFailure.cancelled)),
+        _pdf,
+      );
+      expect(picker.loadPdfModelCalls, 2);
+      expect(rustFake.initPdfModelCalls, [picker.pdfModelBytes]);
+
+      // Fresh repo where initPdfModel throws.
+      picker = FakeDocumentPickerService()
+        ..pdfModelBytes = Uint8List.fromList([7, 8]);
+      rustFake = FakeRustCoreService()
+        ..pdfSupportedValue = true
+        ..initPdfModelError = StateError('bad model');
+      repo = BridgeImportRepository(picker: picker, rust: rustFake);
+
+      await run(
+        (c) => c.add(const BridgeImportFailed(ImportFailure.cancelled)),
+        _pdf,
+      );
+      expect(picker.loadPdfModelCalls, 1);
+      expect(rustFake.initPdfModelCalls, [picker.pdfModelBytes]);
+      expect(rustFake.importCalls, [(42, BookFormat.pdf)]);
+    },
+  );
+
+  test('empty pdf model bytes skip initPdfModel', () async {
+    rustFake.pdfSupportedValue = true;
+    picker.pdfModelBytes = Uint8List(0);
+
+    await run(
+      (c) => c.add(const BridgeImportFailed(ImportFailure.cancelled)),
+      _pdf,
+    );
+    expect(picker.loadPdfModelCalls, 1);
+    expect(rustFake.initPdfModelCalls, isEmpty);
+    expect(rustFake.importCalls, [(42, BookFormat.pdf)]);
+  });
+
+  test('assembling progress keeps the last page total', () async {
+    final bytes = Uint8List.fromList([1]);
+    final updates = await run((c) {
+      c
+        ..add(const BridgeImportStarted(1))
+        ..add(const BridgeImportProgress(done: 0, total: 0))
+        ..add(const BridgeImportProgress(done: 5, total: 10))
+        ..add(const BridgeImportProgress(done: 10, total: 10))
+        ..add(const BridgeImportProgress(done: 1, total: 1, assembling: true))
+        ..add(BridgeImportDone(bytes));
+      unawaited(c.close());
+    }, _pdf);
+    expect(updates, [
+      const ImportUpdate.progress(done: 0, total: 0),
+      const ImportUpdate.progress(done: 5, total: 10),
+      const ImportUpdate.progress(done: 10, total: 10),
+      const ImportUpdate.progress(done: 10, total: 10),
+      ImportUpdate.converted(bytes),
+    ]);
+  });
+
+  test('assembling progress without prior total emits raw progress', () async {
+    final bytes = Uint8List.fromList([1]);
+    final updates = await run((c) {
+      c
+        ..add(const BridgeImportStarted(1))
+        ..add(const BridgeImportProgress(done: 1, total: 1, assembling: true))
+        ..add(BridgeImportDone(bytes));
+      unawaited(c.close());
+    }, _pdf);
+    expect(updates, [
+      const ImportUpdate.progress(done: 1, total: 1),
+      ImportUpdate.converted(bytes),
+    ]);
+  });
+
+  test('cancel during pdf model load skips initPdfModel and openFd', () async {
+    final gate = Completer<Uint8List?>();
+    rustFake.pdfSupportedValue = true;
+    picker.loadPdfModelGate = gate;
+    final future = repo.convert(_pdf).toList();
+    await pumpEventQueue();
+    await repo.cancel();
+    gate.complete(Uint8List.fromList([1, 2]));
+    final updates = await future;
+    expect(updates, [const ImportUpdate.failed(ImportFailure.cancelled)]);
+    expect(rustFake.initPdfModelCalls, isEmpty);
+    expect(picker.opened, isEmpty);
+    expect(rustFake.importCalls, isEmpty);
   });
 }

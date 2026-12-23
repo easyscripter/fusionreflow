@@ -10,13 +10,17 @@ use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{LazyLock, Mutex};
 
-use flow_core::import::{
-    CancelToken, Converter, EpubConverter, Fb2Converter, ReadSeek, StubConverter,
-};
+#[cfg(not(feature = "pdf"))]
+use flow_core::import::StubConverter;
+use flow_core::import::{CancelToken, Converter, EpubConverter, Fb2Converter, ReadSeek};
 pub use flow_core::import::{ImportError, Progress, SourceKind, Stage};
 use flutter_rust_bridge::frb;
 
 use crate::frb_generated::StreamSink;
+
+#[cfg(feature = "pdf")]
+static PDF_MODEL: std::sync::OnceLock<std::sync::Arc<flow_pdf::layout::LayoutModel>> =
+    std::sync::OnceLock::new();
 
 #[frb(mirror(SourceKind))]
 pub enum _SourceKind {
@@ -61,13 +65,52 @@ static NEXT_JOB: AtomicI64 = AtomicI64::new(1);
 static JOBS: LazyLock<Mutex<HashMap<i64, CancelToken>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
+/// Returns `true` only when built with the real closed PDF converter.
+#[frb(sync)]
+pub fn pdf_supported() -> bool {
+    cfg!(all(feature = "pdf", pdf_real))
+}
+
+/// Lazily loads the PDF layout model once into memory.
+///
+/// Subsequent calls are no-ops once loaded. In the open build without the
+/// `pdf` feature this returns `Ok(())` without retaining the bytes.
+pub fn init_pdf_model(bytes: Vec<u8>) -> Result<(), String> {
+    #[cfg(feature = "pdf")]
+    {
+        if PDF_MODEL.get().is_some() {
+            return Ok(());
+        }
+        let model =
+            flow_pdf::layout::LayoutModel::load_default(&bytes).map_err(|e| e.to_string())?;
+        let _ = PDF_MODEL.set(std::sync::Arc::new(model));
+        Ok(())
+    }
+    #[cfg(not(feature = "pdf"))]
+    {
+        let _ = bytes;
+        Ok(())
+    }
+}
+
 /// Chooses the converter for a source kind. EPUB is imported by
-/// [`EpubConverter`], FB2 / FB2.ZIP by [`Fb2Converter`]; the `pdf` feature
-/// will wire in `flow_pdf::PdfConverter` (plan 3).
+/// [`EpubConverter`], FB2 / FB2.ZIP by [`Fb2Converter`], and PDF by
+/// `flow_pdf::PdfConverter` when built with the `pdf` feature.
 pub(crate) fn converter_for(kind: SourceKind) -> Box<dyn Converter> {
     match kind {
         SourceKind::Epub => Box::new(EpubConverter),
         SourceKind::Fb2 | SourceKind::Fb2Zip => Box::new(Fb2Converter),
+        #[cfg(feature = "pdf")]
+        SourceKind::Pdf => {
+            if let Some(model) = PDF_MODEL.get() {
+                Box::new(flow_pdf::PdfConverter::with_model(std::sync::Arc::clone(
+                    model,
+                )))
+            } else {
+                Box::new(flow_pdf::PdfConverter::new())
+            }
+        }
+        #[cfg(not(feature = "pdf"))]
         SourceKind::Pdf => Box::new(StubConverter),
     }
 }
@@ -365,5 +408,20 @@ mod tests {
     #[test]
     fn negative_fd_rejected() {
         assert!(matches!(source_from_fd(-1), Err(ImportError::Corrupted(_))));
+    }
+
+    #[test]
+    fn pdf_supported_is_false_without_real_converter() {
+        assert!(!pdf_supported());
+    }
+
+    #[test]
+    fn init_pdf_model_rejects_garbage_and_is_safe() {
+        let result = init_pdf_model(b"bad".to_vec());
+        if cfg!(feature = "pdf") {
+            assert!(result.is_err());
+        } else {
+            assert!(result.is_ok());
+        }
     }
 }

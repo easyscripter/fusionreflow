@@ -107,10 +107,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Add an EPUB or FB2 file. Books are read on your device and never sent anywhere.';
 
   @override
+  String get libraryEmptyMessageWithPdf =>
+      'Add a PDF, EPUB, or FB2 file. Books stay on your device and are never uploaded.';
+
+  @override
   String get libraryEmptyHint => 'Tap “Add” in the bottom right';
 
   @override
   String get libraryEmptyFormats => 'EPUB · FB2 · FB2.ZIP';
+
+  @override
+  String get libraryEmptyFormatsWithPdf => 'PDF · EPUB · FB2 · FB2.ZIP';
 
   @override
   String get libraryAdd => 'Add';
@@ -243,6 +250,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importSheetFormats => 'EPUB, FB2, FB2.ZIP';
+
+  @override
+  String get importSheetFormatsWithPdf => 'PDF, EPUB, FB2, FB2.ZIP';
 
   @override
   String get importSheetNote =>

@@ -47,6 +47,8 @@ app.*.map.json
 # Rust
 /rust/target/
 rust/**/target/
+rust/flow-pdf-stub/Cargo.lock
+*.onnx
 
 # Project
 corpus/

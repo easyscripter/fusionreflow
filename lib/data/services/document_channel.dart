@@ -8,6 +8,7 @@ abstract final class DocumentChannel {
   // Методы.
   static const methodPick = 'pick';
   static const methodOpenFd = 'openFd';
+  static const methodLoadPdfModel = 'loadPdfModel';
 
   // Аргумент `openFd` и ключи ответа `pick`.
   static const argUri = 'uri';
@@ -22,7 +23,7 @@ abstract final class DocumentChannel {
   /// Системный выбор не удалось показать или разобрать его результат.
   static const errorPickFailed = 'pick_failed';
 
-  /// `openFd`: файл не открылся.
+  /// `openFd` / `loadPdfModel`: файл не открылся или ресурс недоступен.
   static const errorNoFile = 'no_file';
 
   /// `openFd`: доступ к файлу отозван или файла нет.

@@ -10,6 +10,7 @@ object DocumentChannel {
 
     const val METHOD_PICK = "pick"
     const val METHOD_OPEN_FD = "openFd"
+    const val METHOD_LOAD_PDF_MODEL = "loadPdfModel"
 
     const val ARG_URI = "uri"
     const val KEY_URI = "uri"

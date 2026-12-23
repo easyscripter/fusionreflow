@@ -11,6 +11,16 @@ part 'import.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `converter_for`, `open_fd_guarded`, `run_job`, `source_from_fd`
 
+/// Returns `true` only when built with the real closed PDF converter.
+bool pdfSupported() => RustLib.instance.api.crateApiImportPdfSupported();
+
+/// Lazily loads the PDF layout model once into memory.
+///
+/// Subsequent calls are no-ops once loaded. In the open build without the
+/// `pdf` feature this returns `Ok(())` without retaining the bytes.
+Future<void> initPdfModel({required List<int> bytes}) =>
+    RustLib.instance.api.crateApiImportInitPdfModel(bytes: bytes);
+
 /// Starts an import on a background thread. Rust takes ownership of `fd` and
 /// closes it. The first event is `Started(jobId)`; the stream ends after
 /// `Done` or `Failed`.

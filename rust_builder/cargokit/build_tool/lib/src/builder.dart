@@ -1,6 +1,7 @@
 /// This is copied from Cargokit (which is the official way to use it currently)
 /// Details: https://fzyzcjy.github.io/flutter_rust_bridge/manual/integrate/builtin
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:collection/collection.dart';
@@ -152,33 +153,88 @@ class RustBuilder {
 
   /// Returns the path of directory containing build artifacts.
   Future<String> build() async {
-    final extraArgs = _buildOptions?.flags ?? [];
+    final extraArgs = List<String>.from(_buildOptions?.flags ?? []);
+    final converterDir = Platform.environment['FUSIONREFLOW_CONVERTER_DIR'];
+    final useRealPdf = converterDir != null && converterDir.trim().isNotEmpty;
+    File? lockFile;
+    List<int>? savedLockBytes;
+    StreamSubscription<ProcessSignal>? sigintSub;
+    void restoreLockIfChanged() {
+      final file = lockFile;
+      final original = savedLockBytes;
+      if (file == null || original == null) return;
+      final current = file.existsSync() ? file.readAsBytesSync() : null;
+      if (current == null || !const ListEquality<int>().equals(current, original)) {
+        file.writeAsBytesSync(original);
+      }
+    }
+
+    if (useRealPdf) {
+      final trimmed = converterDir.trim();
+      final repoRoot = path.dirname(Environment.rootProjectDir);
+      final absConverterDir = path.normalize(
+        path.isAbsolute(trimmed) ? trimmed : path.join(repoRoot, trimmed),
+      );
+      final flowPdfDir = path.join(absConverterDir, 'flow-pdf');
+      if (!File(path.join(flowPdfDir, 'Cargo.toml')).existsSync()) {
+        throw BuildException(
+          'FUSIONREFLOW_CONVERTER_DIR is set, but flow-pdf/Cargo.toml not found at $flowPdfDir',
+        );
+      }
+      final tomlFlowPdfDir =
+          flowPdfDir.replaceAll(r'\', '/').replaceAll('"', r'\"');
+      extraArgs.addAll([
+        '--features',
+        'pdf',
+        '--config',
+        'patch.crates-io.flow-pdf.path="$tomlFlowPdfDir"',
+      ]);
+      // Keep the tracked workspace Cargo.lock clean after proprietary builds.
+      final candidateLock = File(
+        path.join(path.dirname(environment.manifestDir), 'Cargo.lock'),
+      );
+      if (candidateLock.existsSync()) {
+        lockFile = candidateLock;
+        savedLockBytes = candidateLock.readAsBytesSync();
+        if (!Platform.isWindows) {
+          sigintSub = ProcessSignal.sigint.watch().listen((_) {
+            restoreLockIfChanged();
+            exit(130);
+          });
+        }
+      }
+    }
     final manifestPath = path.join(environment.manifestDir, 'Cargo.toml');
-    runCommand(
-      'rustup',
-      [
-        'run',
-        _effectiveToolchain,
-        'cargo',
-        (target.android == null && environment.glibcVersion != null)
-            ? 'zigbuild'
-            : 'build',
-        ...extraArgs,
-        '--manifest-path',
-        manifestPath,
-        '-p',
-        environment.crateInfo.packageName,
-        if (!environment.configuration.isDebug) '--release',
-        '--target',
-        target.rust +
-            ((target.android == null && environment.glibcVersion != null)
-                ? '.${environment.glibcVersion!}'
-                : ""),
-        '--target-dir',
-        environment.targetTempDir,
-      ],
-      environment: await _buildEnvironment(),
-    );
+    try {
+      runCommand(
+        'rustup',
+        [
+          'run',
+          _effectiveToolchain,
+          'cargo',
+          (target.android == null && environment.glibcVersion != null)
+              ? 'zigbuild'
+              : 'build',
+          ...extraArgs,
+          '--manifest-path',
+          manifestPath,
+          '-p',
+          environment.crateInfo.packageName,
+          if (!environment.configuration.isDebug) '--release',
+          '--target',
+          target.rust +
+              ((target.android == null && environment.glibcVersion != null)
+                  ? '.${environment.glibcVersion!}'
+                  : ""),
+          '--target-dir',
+          environment.targetTempDir,
+        ],
+        environment: await _buildEnvironment(),
+      );
+    } finally {
+      await sigintSub?.cancel();
+      restoreLockIfChanged();
+    }
     return path.join(
       environment.targetTempDir,
       target.rust,

@@ -383,6 +383,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "flow-pdf"
+version = "0.1.0"
+dependencies = [
+ "flow-core",
+]
+
+[[package]]
 name = "flutter_rust_bridge"
 version = "2.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -841,6 +848,7 @@ name = "rust_lib_fusionreflow"
 version = "0.3.0"
 dependencies = [
  "flow-core",
+ "flow-pdf",
  "flutter_rust_bridge",
 ]
 

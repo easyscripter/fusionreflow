@@ -55,6 +55,13 @@ class RustCoreService {
   /// (`FormatError`) are not caught here.
   Future<FlowBook> bookContent(Uint8List bytes) => _decode(bytes);
 
+  /// Returns `true` only when built with the real closed PDF converter.
+  bool pdfSupported() => rust_import.pdfSupported();
+
+  /// Lazily loads the PDF layout model bytes once into the Rust bridge.
+  Future<void> initPdfModel(Uint8List bytes) =>
+      rust_import.initPdfModel(bytes: bytes);
+
   /// Converts the file behind [fd] (Rust takes ownership and closes it).
   /// The first event is `Started(jobId)`; the stream ends after `Done` or
   /// `Failed`.
@@ -70,10 +77,22 @@ class RustCoreService {
         rust_import.ImportEvent_Started(:final field0) => BridgeImportStarted(
           field0,
         ),
-        rust_import.ImportEvent_Progress(:final field0) => BridgeImportProgress(
-          done: field0.done,
-          total: field0.total,
-        ),
+        rust_import.ImportEvent_Progress(:final field0) =>
+          switch (field0.stage) {
+            rust_import.Stage.sampling => const BridgeImportProgress(
+              done: 0,
+              total: 0,
+            ),
+            rust_import.Stage.pages => BridgeImportProgress(
+              done: field0.done,
+              total: field0.total,
+            ),
+            rust_import.Stage.assembling => BridgeImportProgress(
+              done: field0.done,
+              total: field0.total,
+              assembling: true,
+            ),
+          },
         rust_import.ImportEvent_Done(:final field0) => BridgeImportDone(field0),
         rust_import.ImportEvent_Failed(:final field0) => BridgeImportFailed(
           _failureOf(field0),
