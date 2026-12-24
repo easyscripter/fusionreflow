@@ -142,6 +142,90 @@ void main() {
     expect((await repo.watch(entry.id).first)?.sourceSize, isNull);
   });
 
+  test(
+    'add falls back to sourceName when meta title/authors are empty',
+    () async {
+      rust.titles[1] = '';
+      rust.authors[1] = const [];
+
+      final entry = await repo.add(
+        _b(1),
+        BookFormat.pdf,
+        sourceName: 'Иван Иванов - Книга о коде - 2026.pdf',
+      );
+
+      expect(entry.title, 'Книга о коде');
+      expect(entry.authors, ['Иван Иванов']);
+      final stored = await repo.watch(entry.id).first;
+      expect(stored?.title, 'Книга о коде');
+      expect(stored?.authors, ['Иван Иванов']);
+    },
+  );
+
+  test('add keeps non-empty meta title and authors over sourceName', () async {
+    final entry = await repo.add(
+      _b(1),
+      BookFormat.pdf,
+      sourceName: 'Другой Автор - Другое название.pdf',
+    );
+
+    expect(entry.title, 'T1');
+    expect(entry.authors, ['A1']);
+  });
+
+  test('add handles whitespace-only metadata and partial fallback', () async {
+    rust.titles[1] = '   ';
+    rust.authors[1] = const ['  '];
+    final both = await repo.add(
+      _b(1),
+      BookFormat.pdf,
+      sourceName: 'Иван Иванов - Книга.pdf',
+    );
+    expect(both.title, 'Книга');
+    expect(both.authors, ['Иван Иванов']);
+
+    rust.titles[2] = 'Реальное название';
+    rust.authors[2] = const [];
+    final authorsOnly = await repo.add(
+      _b(2),
+      BookFormat.pdf,
+      sourceName: 'Пётр Петров - Имя файла.pdf',
+    );
+    expect(authorsOnly.title, 'Реальное название');
+    expect(authorsOnly.authors, ['Пётр Петров']);
+
+    rust.titles[3] = '';
+    rust.authors[3] = const ['Настоящий Автор'];
+    final titleOnly = await repo.add(
+      _b(3),
+      BookFormat.pdf,
+      sourceName: 'Другой Автор - Название из файла.pdf',
+    );
+    expect(titleOnly.title, 'Название из файла');
+    expect(titleOnly.authors, ['Настоящий Автор']);
+  });
+
+  test(
+    'add keeps empty fields when sourceName is null or lacks author',
+    () async {
+      rust.titles[1] = '';
+      rust.authors[1] = const [];
+      final withoutName = await repo.add(_b(1), BookFormat.pdf);
+      expect(withoutName.title, '');
+      expect(withoutName.authors, isEmpty);
+
+      rust.titles[2] = '';
+      rust.authors[2] = const [];
+      final noAuthor = await repo.add(
+        _b(2),
+        BookFormat.pdf,
+        sourceName: 'BOARD-650M-P.pdf',
+      );
+      expect(noAuthor.title, 'BOARD-650M-P');
+      expect(noAuthor.authors, isEmpty);
+    },
+  );
+
   test('revived book gets fresh metadata', () async {
     rust.descriptions[1] = 'A';
     final first = await repo.add(_b(1), BookFormat.epub, sourceSize: 1);

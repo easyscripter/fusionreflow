@@ -45,13 +45,19 @@ class FakeRustCoreService implements RustCoreService {
   /// `description` that [bookMeta] reports for book `n`; absent means none.
   final Map<int, String> descriptions = {};
 
+  /// Optional `title` override that [bookMeta] reports for book `n`.
+  final Map<int, String> titles = {};
+
+  /// Optional `authors` override that [bookMeta] reports for book `n`.
+  final Map<int, List<String>> authors = {};
+
   @override
   Future<BookMeta> bookMeta(Uint8List bytes) async {
     final n = bytes.first;
     if (n == 0xFF) throw const FormatError.corrupt('bad bytes');
     return BookMeta(
-      title: 'T$n',
-      authors: ['A$n'],
+      title: titles[n] ?? 'T$n',
+      authors: authors[n] ?? ['A$n'],
       sourceHash: 'h$n',
       converterVersion: 'test',
       description: descriptions[n],

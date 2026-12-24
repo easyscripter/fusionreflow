@@ -37,6 +37,7 @@ class _FakeBookRepository implements BookRepository {
     Uint8List bytes,
     BookFormat format, {
     int? sourceSize,
+    String? sourceName,
   }) => throw UnimplementedError();
 
   @override

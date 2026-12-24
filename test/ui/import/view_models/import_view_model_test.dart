@@ -54,7 +54,7 @@ void main() {
     await pumpEventQueue();
   }
 
-  test('passes source size to add', () async {
+  test('passes source size and name to add', () async {
     imports.picked = const ImportSource(
       uri: 'content://a',
       name: 'a.epub',
@@ -65,6 +65,7 @@ void main() {
     await send(ImportUpdate.converted(_bytes));
 
     expect(books.added.single.$3, 1234);
+    expect(books.added.single.$4, 'a.epub');
   });
 
   test('pick cancelled stays idle', () async {
