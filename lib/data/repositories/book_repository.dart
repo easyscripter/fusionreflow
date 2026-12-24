@@ -9,6 +9,7 @@ import 'package:fusionreflow/data/services/database/app_database.dart';
 import 'package:fusionreflow/data/services/rust_core_service.dart';
 import 'package:fusionreflow/domain/models/book_entry.dart';
 import 'package:fusionreflow/domain/models/book_format.dart';
+import 'package:fusionreflow/domain/models/import_source.dart';
 import 'package:fusionreflow/domain/models/reading_position.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
@@ -24,12 +25,19 @@ abstract interface class BookRepository {
   Stream<BookEntry?> watch(String id);
 
   /// Stores a CBOR-encoded book. [sourceSize] is the source file size, if
-  /// known. The same live book (by source hash) is returned unchanged; a
-  /// deleted one is revived with the same id and fresh metadata (title,
-  /// description, sourceSize …) and progress.
+  /// known; [sourceName] is the original file name used as a fallback when
+  /// the book metadata has an empty title or authors. The same live book (by
+  /// source hash) is returned unchanged; a deleted one is revived with the
+  /// same id and fresh metadata (title, description, sourceSize …) and
+  /// progress.
   ///
   /// Throws [BookFormatException] if [bytes] are not a readable book.
-  Future<BookEntry> add(Uint8List bytes, BookFormat format, {int? sourceSize});
+  Future<BookEntry> add(
+    Uint8List bytes,
+    BookFormat format, {
+    int? sourceSize,
+    String? sourceName,
+  });
 
   /// CBOR bytes of book [id]; throws [BookNotFoundException] if it is not live.
   Future<Uint8List> load(String id);
@@ -119,6 +127,7 @@ class LocalBookRepository implements BookRepository {
     Uint8List bytes,
     BookFormat format, {
     int? sourceSize,
+    String? sourceName,
   }) async {
     await _ready();
     // shortcut: any bridge error counts as bad bytes (a Rust panic too);
@@ -131,14 +140,25 @@ class LocalBookRepository implements BookRepository {
     final existing = await _byHash(meta.sourceHash);
     if (existing != null && existing.deletedAt == null) return _entry(existing);
 
+    final fallback = sourceName == null ? null : bookMetaOfFileName(sourceName);
+    final title = meta.title.trim().isNotEmpty
+        ? meta.title
+        : (fallback?.title ?? meta.title);
+    final hasAuthors = meta.authors.any((a) => a.trim().isNotEmpty);
+    final authors = hasAuthors
+        ? meta.authors
+        : (fallback != null && fallback.authors.isNotEmpty
+              ? fallback.authors
+              : meta.authors);
+
     final now = _clock();
     final id = existing?.id ?? _uuid.v4();
     // A negative size is a broken answer of the file provider.
     final size = sourceSize != null && sourceSize >= 0 ? sourceSize : null;
     final values = BooksCompanion(
       id: Value(id),
-      title: Value(meta.title),
-      authors: Value(meta.authors),
+      title: Value(title),
+      authors: Value(authors),
       language: Value(meta.language),
       description: Value(meta.description),
       sourceSize: Value(size),
@@ -176,8 +196,8 @@ class LocalBookRepository implements BookRepository {
     }
     return BookEntry(
       id: id,
-      title: meta.title,
-      authors: meta.authors,
+      title: title,
+      authors: authors,
       language: meta.language,
       description: meta.description,
       sourceSize: size,

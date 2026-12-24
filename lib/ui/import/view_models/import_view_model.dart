@@ -104,7 +104,12 @@ class ImportViewModel extends _$ImportViewModel {
     try {
       final book = await ref
           .read(bookRepositoryProvider)
-          .add(bytes, format, sourceSize: source.sizeBytes);
+          .add(
+            bytes,
+            format,
+            sourceSize: source.sizeBytes,
+            sourceName: source.name,
+          );
       return ImportState.added(bookId: book.id);
     } on Object {
       // Нечитаемая книга (BookFormatException) и ошибка записи — одна карточка.

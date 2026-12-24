@@ -25,8 +25,8 @@ class FakeBookRepository implements BookRepository {
   /// Thrown by [watchAll] when set.
   Exception? watchError;
 
-  /// Bytes, formats and sizes passed to [add].
-  final List<(Uint8List, BookFormat, int?)> added = [];
+  /// Bytes, formats, sizes and source names passed to [add].
+  final List<(Uint8List, BookFormat, int?, String?)> added = [];
 
   /// Ids passed to [delete].
   final List<String> deleted = [];
@@ -66,8 +66,9 @@ class FakeBookRepository implements BookRepository {
     Uint8List bytes,
     BookFormat format, {
     int? sourceSize,
+    String? sourceName,
   }) async {
-    added.add((bytes, format, sourceSize));
+    added.add((bytes, format, sourceSize, sourceName));
     final error = addError;
     if (error != null) throw error;
     final book = addResult ?? bookEntry(id: 'new', title: 'New book');
