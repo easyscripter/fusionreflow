@@ -55,6 +55,7 @@ class BookDetailsHeader extends StatelessWidget {
                   title: title,
                   author: author,
                   color: AppCoverPalette.forBook(book.sourceHash),
+                  coverPath: book.coverPath,
                 ),
               ),
             ),

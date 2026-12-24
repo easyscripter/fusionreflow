@@ -153,6 +153,18 @@ pub struct _Resource {
     pub data: Vec<u8>,
 }
 
+/// Maximum allowed cover resource size returned across the bridge (10 MiB).
+pub const MAX_COVER_BYTES: usize = 10 * 1024 * 1024;
+
+fn extract_cover_bytes(book: &Book) -> Option<Vec<u8>> {
+    let id = book.meta.cover?;
+    let res = book.resources.iter().find(|r| r.id == id)?;
+    if res.data.is_empty() || res.data.len() > MAX_COVER_BYTES {
+        return None;
+    }
+    Some(res.data.clone())
+}
+
 /// Bibliographic data of an encoded book, for the library catalog.
 pub struct BookMeta {
     pub title: String,
@@ -160,6 +172,8 @@ pub struct BookMeta {
     pub language: Option<String>,
     /// Plain-text annotation, paragraphs separated by "\n\n".
     pub description: Option<String>,
+    /// Raw cover image bytes, if the book has a valid cover within [`MAX_COVER_BYTES`].
+    pub cover: Option<Vec<u8>>,
     pub source_hash: String,
     pub converter_version: String,
 }
@@ -168,14 +182,23 @@ pub struct BookMeta {
 /// Errors: the `flow_core::decode` error as is (bad CBOR, unsupported `format_version`).
 pub fn book_meta(bytes: Vec<u8>) -> Result<BookMeta, FormatError> {
     let book = flow_core::decode(&bytes)?;
+    let cover = extract_cover_bytes(&book);
     Ok(BookMeta {
         title: book.meta.title,
         authors: book.meta.authors,
         language: book.meta.language,
         description: book.meta.description,
+        cover,
         source_hash: book.source_hash,
         converter_version: book.converter_version,
     })
+}
+
+/// Decodes CBOR `bytes` and returns raw cover image bytes, if present and valid.
+/// Errors: the `flow_core::decode` error as is.
+pub fn book_cover(bytes: Vec<u8>) -> Result<Option<Vec<u8>>, FormatError> {
+    let book = flow_core::decode(&bytes)?;
+    Ok(extract_cover_bytes(&book))
 }
 
 /// Decodes CBOR `bytes` and returns the whole book for the reader.
@@ -245,5 +268,69 @@ mod tests {
     #[test]
     fn book_meta_rejects_empty() {
         assert!(matches!(book_meta(vec![]), Err(FormatError::Corrupt(_))));
+    }
+
+    #[test]
+    fn book_meta_reads_cover_bytes() {
+        let meta = book_meta(FIXTURE.to_vec()).unwrap();
+        assert_eq!(meta.cover, Some(vec![0, 1, 2, 255]));
+
+        let mut book = flow_core::decode(FIXTURE).unwrap();
+        let png = vec![0x89, b'P', b'N', b'G', 1, 2, 3, 4];
+        book.resources.clear();
+        book.resources.push(Resource {
+            id: ResourceId(0),
+            mime: "image/png".into(),
+            data: png.clone(),
+        });
+        book.meta.cover = Some(ResourceId(0));
+        let bytes = flow_core::encode(&book).unwrap();
+        let meta = book_meta(bytes).unwrap();
+        assert_eq!(meta.cover, Some(png));
+    }
+
+    #[test]
+    fn book_meta_drops_oversized_or_empty_cover() {
+        let mut book = flow_core::decode(FIXTURE).unwrap();
+        book.resources.clear();
+        book.resources.push(Resource {
+            id: ResourceId(0),
+            mime: "image/png".into(),
+            data: vec![],
+        });
+        book.meta.cover = Some(ResourceId(0));
+        let bytes = flow_core::encode(&book).unwrap();
+        assert_eq!(book_meta(bytes).unwrap().cover, None);
+
+        book.resources[0].data = vec![1u8; MAX_COVER_BYTES + 1];
+        let bytes = flow_core::encode(&book).unwrap();
+        assert_eq!(book_meta(bytes).unwrap().cover, None);
+    }
+
+    #[test]
+    fn book_cover_reads_and_handles_missing() {
+        assert_eq!(
+            book_cover(FIXTURE.to_vec()).unwrap(),
+            Some(vec![0, 1, 2, 255])
+        );
+        assert!(matches!(
+            book_cover(vec![0xFF, 0x00]),
+            Err(FormatError::Corrupt(_))
+        ));
+
+        let mut book = flow_core::decode(FIXTURE).unwrap();
+        book.meta.cover = None;
+        let no_cover = flow_core::encode(&book).unwrap();
+        assert_eq!(book_cover(no_cover).unwrap(), None);
+
+        let png = vec![0x89, b'P', b'N', b'G', 9, 8, 7];
+        book.resources.push(Resource {
+            id: ResourceId(7),
+            mime: "image/png".into(),
+            data: png.clone(),
+        });
+        book.meta.cover = Some(ResourceId(7));
+        let bytes = flow_core::encode(&book).unwrap();
+        assert_eq!(book_cover(bytes).unwrap(), Some(png));
     }
 }

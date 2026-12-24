@@ -10,26 +10,31 @@ part 'book_file_service.g.dart';
 const _extension = '.cbor';
 const _tmpExtension = '.tmp';
 
-/// Stateless access to the directory with CBOR book files
-/// (`<root>/books/<id>.cbor`).
+/// Stateless access to the directories with CBOR book files
+/// (`<root>/books/<id>.cbor`) and cached cover images (`<root>/covers/<id>`).
 class BookFileService {
   /// Creates the service; [_root] resolves the app's storage directory.
   const new(this._root);
 
   final Future<Directory> Function() _root;
 
-  Future<Directory> _dir() => _root().then(
-    (root) => Directory('${root.path}/books').create(recursive: true),
+  Future<Directory> _dir() => _subDir('books');
+
+  Future<Directory> _coversDir() => _subDir('covers');
+
+  Future<Directory> _subDir(String name) => _root().then(
+    (root) => Directory('${root.path}/$name').create(recursive: true),
   );
 
   File _file(Directory dir, String id, [String ext = _extension]) =>
       File('${dir.path}/$id$ext');
 
-  /// Writes [bytes] atomically: a temp file is flushed, then renamed to
-  /// `<id>.cbor`. The temp name is unique, so concurrent writes of the same
-  /// [id] do not share a file.
-  Future<void> write(String id, Uint8List bytes) async {
-    final dir = await _dir();
+  Future<void> _writeAtomic(
+    Directory dir,
+    String id,
+    String ext,
+    Uint8List bytes,
+  ) async {
     final tmp = _file(dir, id, '.${const Uuid().v4()}$_tmpExtension');
     final handle = await tmp.open(mode: FileMode.write);
     try {
@@ -38,7 +43,30 @@ class BookFileService {
     } finally {
       await handle.close();
     }
-    await tmp.rename(_file(dir, id).path);
+    await tmp.rename(_file(dir, id, ext).path);
+  }
+
+  Future<void> _deleteFile(File file) async {
+    try {
+      await file.delete();
+    } on PathNotFoundException {
+      // Already gone (e.g. removed by hand): nothing to do.
+    }
+  }
+
+  Future<void> _deleteTempIn(Directory dir) async {
+    for (final entity in await dir.list().toList()) {
+      if (entity is File && entity.path.endsWith(_tmpExtension)) {
+        await entity.delete();
+      }
+    }
+  }
+
+  /// Writes [bytes] atomically: a temp file is flushed, then renamed to
+  /// `<id>.cbor`. The temp name is unique, so concurrent writes of the same
+  /// [id] do not share a file.
+  Future<void> write(String id, Uint8List bytes) async {
+    await _writeAtomic(await _dir(), id, _extension, bytes);
   }
 
   /// Reads the bytes of book [id].
@@ -47,11 +75,7 @@ class BookFileService {
 
   /// Deletes the file of book [id]; a missing file is not an error.
   Future<void> delete(String id) async {
-    try {
-      await _file(await _dir(), id).delete();
-    } on PathNotFoundException {
-      // Already gone (e.g. removed by hand): nothing to do.
-    }
+    await _deleteFile(_file(await _dir(), id));
   }
 
   /// Ids of all stored books (`*.cbor` files).
@@ -63,11 +87,35 @@ class BookFileService {
 
   /// Deletes leftovers of interrupted writes (`*.tmp`).
   Future<void> deleteTemp() async {
-    for (final entity in await (await _dir()).list().toList()) {
-      if (entity is File && entity.path.endsWith(_tmpExtension)) {
-        await entity.delete();
-      }
-    }
+    await _deleteTempIn(await _dir());
+  }
+
+  /// Ensures and returns the covers cache directory path (`<root>/covers`).
+  Future<String> coverDirPath() async => (await _coversDir()).path;
+
+  /// Pure path to the cached cover of book [id] inside [coversDir].
+  String coverPathIn(String coversDir, String id) => '$coversDir/$id';
+
+  /// Atomically writes raw cover image [bytes] for book [id].
+  Future<void> writeCover(String id, Uint8List bytes) async {
+    await _writeAtomic(await _coversDir(), id, '', bytes);
+  }
+
+  /// Deletes the cached cover of book [id]; a missing file is not an error.
+  Future<void> deleteCover(String id) async {
+    await _deleteFile(_file(await _coversDir(), id, ''));
+  }
+
+  /// Ids of all cached cover files (excluding `*.tmp`).
+  Future<List<String>> coverIds() async => [
+    for (final entity in await (await _coversDir()).list().toList())
+      if (entity is File && !entity.path.endsWith(_tmpExtension))
+        _name(entity.path, ''),
+  ];
+
+  /// Deletes leftover temp cover files (`*.tmp`).
+  Future<void> deleteCoverTemp() async {
+    await _deleteTempIn(await _coversDir());
   }
 
   String _name(String path, String ext) =>

@@ -38,6 +38,7 @@ class BookCard extends StatelessWidget {
               title: title,
               author: author,
               color: AppCoverPalette.forBook(book.sourceHash),
+              coverPath: book.coverPath,
             ),
           ),
           const SizedBox(height: AppSpacing.s8),

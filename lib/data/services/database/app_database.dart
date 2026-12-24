@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:fusionreflow/data/services/database/books_table.dart';
 import 'package:fusionreflow/domain/models/book_format.dart';
+import 'package:fusionreflow/domain/models/cover_status.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'app_database.g.dart';
@@ -13,7 +14,7 @@ class AppDatabase extends _$AppDatabase {
   new(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -21,6 +22,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 2) {
         await m.addColumn(books, books.description);
         await m.addColumn(books, books.sourceSize);
+      }
+      if (from < 3) {
+        await m.addColumn(books, books.coverStatus);
       }
     },
   );

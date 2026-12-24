@@ -10,10 +10,17 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'book.freezed.dart';
 
+// These functions are ignored because they are not marked as `pub`: `extract_cover_bytes`
+
 /// Decodes CBOR `bytes` (`flow_core::encode`) and returns its catalog data.
 /// Errors: the `flow_core::decode` error as is (bad CBOR, unsupported `format_version`).
 Future<BookMeta> bookMeta({required List<int> bytes}) =>
     RustLib.instance.api.crateApiBookBookMeta(bytes: bytes);
+
+/// Decodes CBOR `bytes` and returns raw cover image bytes, if present and valid.
+/// Errors: the `flow_core::decode` error as is.
+Future<Uint8List?> bookCover({required List<int> bytes}) =>
+    RustLib.instance.api.crateApiBookBookCover(bytes: bytes);
 
 /// Decodes CBOR `bytes` and returns the whole book for the reader.
 /// Errors: the `flow_core::decode` error as is.
@@ -120,6 +127,9 @@ class BookMeta {
 
   /// Plain-text annotation, paragraphs separated by "\n\n".
   final String? description;
+
+  /// Raw cover image bytes, if the book has a valid cover within [`MAX_COVER_BYTES`].
+  final Uint8List? cover;
   final String sourceHash;
   final String converterVersion;
 
@@ -128,6 +138,7 @@ class BookMeta {
     required this.authors,
     this.language,
     this.description,
+    this.cover,
     required this.sourceHash,
     required this.converterVersion,
   });
@@ -138,6 +149,7 @@ class BookMeta {
       authors.hashCode ^
       language.hashCode ^
       description.hashCode ^
+      cover.hashCode ^
       sourceHash.hashCode ^
       converterVersion.hashCode;
 
@@ -150,6 +162,7 @@ class BookMeta {
           authors == other.authors &&
           language == other.language &&
           description == other.description &&
+          cover == other.cover &&
           sourceHash == other.sourceHash &&
           converterVersion == other.converterVersion;
 }

@@ -51,6 +51,13 @@ class FakeRustCoreService implements RustCoreService {
   /// Optional `authors` override that [bookMeta] reports for book `n`.
   final Map<int, List<String>> authors = {};
 
+  /// Optional `cover` bytes that [bookMeta] and [bookCover] report for book
+  /// `n`.
+  final Map<int, Uint8List> covers = {};
+
+  /// Number of [bookCover] calls.
+  int bookCoverCalls = 0;
+
   @override
   Future<BookMeta> bookMeta(Uint8List bytes) async {
     final n = bytes.first;
@@ -61,7 +68,16 @@ class FakeRustCoreService implements RustCoreService {
       sourceHash: 'h$n',
       converterVersion: 'test',
       description: descriptions[n],
+      cover: covers[n],
     );
+  }
+
+  @override
+  Future<Uint8List?> bookCover(Uint8List bytes) async {
+    bookCoverCalls++;
+    final n = bytes.first;
+    if (n == 0xFF) throw const FormatError.corrupt('bad bytes');
+    return covers[n];
   }
 
   /// First bytes of books that [bookContent] rejects as corrupt.

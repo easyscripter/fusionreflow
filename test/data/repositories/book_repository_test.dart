@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +11,7 @@ import 'package:fusionreflow/data/services/database/app_database.dart';
 import 'package:fusionreflow/data/services/rust_core_service.dart';
 import 'package:fusionreflow/domain/models/book_entry.dart';
 import 'package:fusionreflow/domain/models/book_format.dart';
+import 'package:fusionreflow/domain/models/cover_status.dart';
 import 'package:fusionreflow/domain/models/reading_position.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -623,5 +624,93 @@ void main() {
     addTearDown(container.dispose);
 
     expect(container.read(bookRepositoryProvider), isA<LocalBookRepository>());
+  });
+
+  test('add saves cover and sets present', () async {
+    rust.covers[1] = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]);
+    final entry = await repo.add(_b(1), BookFormat.epub);
+
+    expect(entry.coverPath, isNotNull);
+    expect(File(entry.coverPath!).readAsBytesSync(), [0x89, 0x50, 0x4E, 0x47]);
+    final row = (await rows()).single;
+    expect(row.coverStatus, CoverStatus.present);
+  });
+
+  test('add without cover sets absent', () async {
+    final entry = await repo.add(_b(2), BookFormat.epub);
+
+    expect(entry.coverPath, isNull);
+    expect(await files.coverIds(), isEmpty);
+    final row = (await rows()).single;
+    expect(row.coverStatus, CoverStatus.absent);
+  });
+
+  test('delete and orphan sweep remove cover', () async {
+    rust.covers[1] = Uint8List.fromList([1, 2, 3]);
+    final entry = await repo.add(_b(1), BookFormat.epub);
+    await files.writeCover('orphan-id', Uint8List.fromList([4, 5]));
+
+    await repo.delete(entry.id);
+    expect(await files.coverIds(), ['orphan-id']);
+
+    final repo2 = makeRepo(db);
+    await repo2.watchAll().first;
+    expect(await files.coverIds(), isEmpty);
+  });
+
+  test('backfills unknown cover lazily for present and absent', () async {
+    await files.write('u1', _b(10));
+    await files.write('u2', _b(11));
+    rust.covers[10] = Uint8List.fromList([7, 8, 9]);
+    await db
+        .into(db.books)
+        .insert(
+          BooksCompanion.insert(
+            id: 'u1',
+            title: 'Old1',
+            authors: const ['A'],
+            format: BookFormat.epub,
+            sourceHash: 'hu1',
+            converterVersion: 'v',
+            addedAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db
+        .into(db.books)
+        .insert(
+          BooksCompanion.insert(
+            id: 'u2',
+            title: 'Old2',
+            authors: const ['B'],
+            format: BookFormat.epub,
+            sourceHash: 'hu2',
+            converterVersion: 'v',
+            addedAt: now.add(const Duration(seconds: 1)),
+            updatedAt: now.add(const Duration(seconds: 1)),
+          ),
+        );
+
+    final resolved = await repo.watchAll().firstWhere(
+      (list) => list.any((b) => b.id == 'u1' && b.coverPath != null),
+    );
+    final u1 = resolved.firstWhere((b) => b.id == 'u1');
+    expect(File(u1.coverPath!).readAsBytesSync(), [7, 8, 9]);
+
+    // Wait for u2 backfill to settle as absent.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final dbRows = await rows();
+    expect(
+      dbRows.firstWhere((r) => r.id == 'u1').coverStatus,
+      CoverStatus.present,
+    );
+    expect(
+      dbRows.firstWhere((r) => r.id == 'u2').coverStatus,
+      CoverStatus.absent,
+    );
+    final callsAfter = rust.bookCoverCalls;
+    await repo.watchAll().first;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(rust.bookCoverCalls, callsAfter);
   });
 }

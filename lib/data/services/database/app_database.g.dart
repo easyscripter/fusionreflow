@@ -167,6 +167,16 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  @override
+  late final GeneratedColumnWithTypeConverter<CoverStatus, int> coverStatus =
+      GeneratedColumn<int>(
+        'cover_status',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(0),
+      ).withConverter<CoverStatus>($BooksTable.$convertercoverStatus);
   static const VerificationMeta _deletedAtMeta = const VerificationMeta(
     'deletedAt',
   );
@@ -195,6 +205,7 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
     progress,
     description,
     sourceSize,
+    coverStatus,
     deletedAt,
   ];
   @override
@@ -384,6 +395,12 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
         DriftSqlType.int,
         data['${effectivePrefix}source_size'],
       ),
+      coverStatus: $BooksTable.$convertercoverStatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}cover_status'],
+        )!,
+      ),
       deletedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
@@ -400,6 +417,8 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
       const StringListConverter();
   static JsonTypeConverter2<BookFormat, int, int> $converterformat =
       const EnumIndexConverter<BookFormat>(BookFormat.values);
+  static JsonTypeConverter2<CoverStatus, int, int> $convertercoverStatus =
+      const EnumIndexConverter<CoverStatus>(CoverStatus.values);
 }
 
 class BookRow extends DataClass implements Insertable<BookRow> {
@@ -449,6 +468,9 @@ class BookRow extends DataClass implements Insertable<BookRow> {
   /// unknown.
   final int? sourceSize;
 
+  /// Cover extraction status ([CoverStatus] index; 0 = unknown).
+  final CoverStatus coverStatus;
+
   /// Soft deletion time.
   final DateTime? deletedAt;
   const BookRow({
@@ -467,6 +489,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     required this.progress,
     this.description,
     this.sourceSize,
+    required this.coverStatus,
     this.deletedAt,
   });
   @override
@@ -501,6 +524,11 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     if (!nullToAbsent || sourceSize != null) {
       map['source_size'] = Variable<int>(sourceSize);
     }
+    {
+      map['cover_status'] = Variable<int>(
+        $BooksTable.$convertercoverStatus.toSql(coverStatus),
+      );
+    }
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
     }
@@ -532,6 +560,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       sourceSize: sourceSize == null && nullToAbsent
           ? const Value.absent()
           : Value(sourceSize),
+      coverStatus: Value(coverStatus),
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
@@ -561,6 +590,9 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       progress: serializer.fromJson<double>(json['progress']),
       description: serializer.fromJson<String?>(json['description']),
       sourceSize: serializer.fromJson<int?>(json['sourceSize']),
+      coverStatus: $BooksTable.$convertercoverStatus.fromJson(
+        serializer.fromJson<int>(json['coverStatus']),
+      ),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
     );
   }
@@ -585,6 +617,9 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       'progress': serializer.toJson<double>(progress),
       'description': serializer.toJson<String?>(description),
       'sourceSize': serializer.toJson<int?>(sourceSize),
+      'coverStatus': serializer.toJson<int>(
+        $BooksTable.$convertercoverStatus.toJson(coverStatus),
+      ),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
     };
   }
@@ -605,6 +640,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     double? progress,
     Value<String?> description = const Value.absent(),
     Value<int?> sourceSize = const Value.absent(),
+    CoverStatus? coverStatus,
     Value<DateTime?> deletedAt = const Value.absent(),
   }) => BookRow(
     id: id ?? this.id,
@@ -622,6 +658,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     progress: progress ?? this.progress,
     description: description.present ? description.value : this.description,
     sourceSize: sourceSize.present ? sourceSize.value : this.sourceSize,
+    coverStatus: coverStatus ?? this.coverStatus,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   BookRow copyWithCompanion(BooksCompanion data) {
@@ -651,6 +688,9 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       sourceSize: data.sourceSize.present
           ? data.sourceSize.value
           : this.sourceSize,
+      coverStatus: data.coverStatus.present
+          ? data.coverStatus.value
+          : this.coverStatus,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
@@ -673,6 +713,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
           ..write('progress: $progress, ')
           ..write('description: $description, ')
           ..write('sourceSize: $sourceSize, ')
+          ..write('coverStatus: $coverStatus, ')
           ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
@@ -695,6 +736,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     progress,
     description,
     sourceSize,
+    coverStatus,
     deletedAt,
   );
   @override
@@ -716,6 +758,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
           other.progress == this.progress &&
           other.description == this.description &&
           other.sourceSize == this.sourceSize &&
+          other.coverStatus == this.coverStatus &&
           other.deletedAt == this.deletedAt);
 }
 
@@ -735,6 +778,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
   final Value<double> progress;
   final Value<String?> description;
   final Value<int?> sourceSize;
+  final Value<CoverStatus> coverStatus;
   final Value<DateTime?> deletedAt;
   final Value<int> rowid;
   const BooksCompanion({
@@ -753,6 +797,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     this.progress = const Value.absent(),
     this.description = const Value.absent(),
     this.sourceSize = const Value.absent(),
+    this.coverStatus = const Value.absent(),
     this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -772,6 +817,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     this.progress = const Value.absent(),
     this.description = const Value.absent(),
     this.sourceSize = const Value.absent(),
+    this.coverStatus = const Value.absent(),
     this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -798,6 +844,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     Expression<double>? progress,
     Expression<String>? description,
     Expression<int>? sourceSize,
+    Expression<int>? coverStatus,
     Expression<DateTime>? deletedAt,
     Expression<int>? rowid,
   }) {
@@ -817,6 +864,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
       if (progress != null) 'progress': progress,
       if (description != null) 'description': description,
       if (sourceSize != null) 'source_size': sourceSize,
+      if (coverStatus != null) 'cover_status': coverStatus,
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -838,6 +886,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     Value<double>? progress,
     Value<String?>? description,
     Value<int?>? sourceSize,
+    Value<CoverStatus>? coverStatus,
     Value<DateTime?>? deletedAt,
     Value<int>? rowid,
   }) {
@@ -857,6 +906,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
       progress: progress ?? this.progress,
       description: description ?? this.description,
       sourceSize: sourceSize ?? this.sourceSize,
+      coverStatus: coverStatus ?? this.coverStatus,
       deletedAt: deletedAt ?? this.deletedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -914,6 +964,11 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     if (sourceSize.present) {
       map['source_size'] = Variable<int>(sourceSize.value);
     }
+    if (coverStatus.present) {
+      map['cover_status'] = Variable<int>(
+        $BooksTable.$convertercoverStatus.toSql(coverStatus.value),
+      );
+    }
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
@@ -941,6 +996,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
           ..write('progress: $progress, ')
           ..write('description: $description, ')
           ..write('sourceSize: $sourceSize, ')
+          ..write('coverStatus: $coverStatus, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -975,6 +1031,7 @@ typedef $$BooksTableCreateCompanionBuilder = BooksCompanion Function({
   Value<double> progress,
   Value<String?> description,
   Value<int?> sourceSize,
+  Value<CoverStatus> coverStatus,
   Value<DateTime?> deletedAt,
   Value<int> rowid,
 });
@@ -994,6 +1051,7 @@ typedef $$BooksTableUpdateCompanionBuilder = BooksCompanion Function({
   Value<double> progress,
   Value<String?> description,
   Value<int?> sourceSize,
+  Value<CoverStatus> coverStatus,
   Value<DateTime?> deletedAt,
   Value<int> rowid,
 });
@@ -1081,6 +1139,12 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
   ColumnFilters<int> get sourceSize => $composableBuilder(
     column: $table.sourceSize,
     builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<CoverStatus, CoverStatus, int>
+  get coverStatus => $composableBuilder(
+    column: $table.coverStatus,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
@@ -1173,6 +1237,11 @@ class $$BooksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get coverStatus => $composableBuilder(
+    column: $table.coverStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
     builder: (column) => ColumnOrderings(column),
@@ -1243,6 +1312,12 @@ class $$BooksTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumnWithTypeConverter<CoverStatus, int> get coverStatus =>
+      $composableBuilder(
+        column: $table.coverStatus,
+        builder: (column) => column,
+      );
+
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 }
@@ -1290,6 +1365,7 @@ class $$BooksTableTableManager
                 Value<double> progress = const Value.absent(),
                 Value<String?> description = const Value.absent(),
                 Value<int?> sourceSize = const Value.absent(),
+                Value<CoverStatus> coverStatus = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BooksCompanion(
@@ -1308,6 +1384,7 @@ class $$BooksTableTableManager
                 progress: progress,
                 description: description,
                 sourceSize: sourceSize,
+                coverStatus: coverStatus,
                 deletedAt: deletedAt,
                 rowid: rowid,
               ),
@@ -1328,6 +1405,7 @@ class $$BooksTableTableManager
                 Value<double> progress = const Value.absent(),
                 Value<String?> description = const Value.absent(),
                 Value<int?> sourceSize = const Value.absent(),
+                Value<CoverStatus> coverStatus = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BooksCompanion.insert(
@@ -1346,6 +1424,7 @@ class $$BooksTableTableManager
                 progress: progress,
                 description: description,
                 sourceSize: sourceSize,
+                coverStatus: coverStatus,
                 deletedAt: deletedAt,
                 rowid: rowid,
               ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -9,6 +11,7 @@ import 'package:fusionreflow/data/services/database/app_database.dart';
 import 'package:fusionreflow/data/services/rust_core_service.dart';
 import 'package:fusionreflow/domain/models/book_entry.dart';
 import 'package:fusionreflow/domain/models/book_format.dart';
+import 'package:fusionreflow/domain/models/cover_status.dart';
 import 'package:fusionreflow/domain/models/import_source.dart';
 import 'package:fusionreflow/domain/models/reading_position.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -77,6 +80,10 @@ class LocalBookRepository implements BookRepository {
   final DateTime Function() _clock;
 
   Future<void>? _sweep;
+  String? _coversDir;
+  final Set<String> _backfillScheduled = {};
+  final Queue<String> _backfillQueue = Queue<String>();
+  bool _backfillRunning = false;
 
   /// Removes orphan files once, before the first operation of any method.
   Future<void> _ready() =>
@@ -86,7 +93,9 @@ class LocalBookRepository implements BookRepository {
       });
 
   Future<void> _removeOrphans() async {
+    _coversDir = await _files.coverDirPath();
     await _files.deleteTemp();
+    await _files.deleteCoverTemp();
     final live =
         (await (_db.selectOnly(_db.books)
                   ..addColumns([_db.books.id])
@@ -96,6 +105,9 @@ class LocalBookRepository implements BookRepository {
             .toSet();
     for (final id in await _files.ids()) {
       if (!live.contains(id)) await _files.delete(id);
+    }
+    for (final id in await _files.coverIds()) {
+      if (!live.contains(id)) await _files.deleteCover(id);
     }
   }
 
@@ -155,6 +167,9 @@ class LocalBookRepository implements BookRepository {
     final id = existing?.id ?? _uuid.v4();
     // A negative size is a broken answer of the file provider.
     final size = sourceSize != null && sourceSize >= 0 ? sourceSize : null;
+    final coverBytes = meta.cover;
+    final hasCover = coverBytes != null && coverBytes.isNotEmpty;
+    final coverStatus = hasCover ? CoverStatus.present : CoverStatus.absent;
     final values = BooksCompanion(
       id: Value(id),
       title: Value(title),
@@ -162,6 +177,7 @@ class LocalBookRepository implements BookRepository {
       language: Value(meta.language),
       description: Value(meta.description),
       sourceSize: Value(size),
+      coverStatus: Value(coverStatus),
       format: Value(format),
       sourceHash: Value(meta.sourceHash),
       converterVersion: Value(meta.converterVersion),
@@ -173,16 +189,22 @@ class LocalBookRepository implements BookRepository {
       progress: const Value(0),
       deletedAt: const Value(null),
     );
-    // The file goes first, so a row never points to a missing file.
+    // The files go first, so a row never points to a missing file.
     await _files.write(id, bytes);
+    if (hasCover) {
+      await _files.writeCover(id, coverBytes);
+    } else {
+      await _files.deleteCover(id);
+    }
     try {
       await _db.into(_db.books).insertOnConflictUpdate(values);
     } on Object {
       // A revived id may be shared with a concurrent `add` that succeeded, so
-      // its file stays; with a deleted row it is swept on the next start.
+      // its files stay; with a deleted row they are swept on the next start.
       if (existing == null) {
         try {
           await _files.delete(id);
+          await _files.deleteCover(id);
         } on Object {
           // Keep the original insert error; a leftover file is swept later.
         }
@@ -201,6 +223,7 @@ class LocalBookRepository implements BookRepository {
       language: meta.language,
       description: meta.description,
       sourceSize: size,
+      coverPath: _coverPathFor(id, coverStatus),
       format: format,
       sourceHash: meta.sourceHash,
       converterVersion: meta.converterVersion,
@@ -268,7 +291,10 @@ class LocalBookRepository implements BookRepository {
         )..where((b) => b.id.equals(id) & b.deletedAt.isNull())).write(
           BooksCompanion(deletedAt: Value(now), updatedAt: Value(now)),
         );
-    if (updated > 0) await _files.delete(id);
+    if (updated > 0) {
+      await _files.delete(id);
+      await _files.deleteCover(id);
+    }
   }
 
   Future<void> _require(String id) async {
@@ -277,21 +303,102 @@ class LocalBookRepository implements BookRepository {
     if (row == null) throw BookNotFoundException(id);
   }
 
-  BookEntry _entry(BookRow row) => BookEntry(
-    id: row.id,
-    title: row.title,
-    authors: row.authors,
-    language: row.language,
-    description: row.description,
-    sourceSize: row.sourceSize,
-    format: row.format,
-    sourceHash: row.sourceHash,
-    converterVersion: row.converterVersion,
-    addedAt: row.addedAt,
-    lastReadAt: row.lastReadAt,
-    position: ReadingPosition(chapter: row.chapter, offset: row.offset),
-    progress: row.progress,
-  );
+  String? _coverPathFor(String id, CoverStatus status) {
+    final dir = _coversDir;
+    if (status != CoverStatus.present || dir == null) return null;
+    return _files.coverPathIn(dir, id);
+  }
+
+  void _scheduleCoverBackfill(String id) {
+    if (!_backfillScheduled.add(id)) return;
+    _backfillQueue.addLast(id);
+    if (!_backfillRunning) {
+      unawaited(_drainBackfillQueue());
+    }
+  }
+
+  Future<void> _drainBackfillQueue() async {
+    _backfillRunning = true;
+    try {
+      while (_backfillQueue.isNotEmpty) {
+        final id = _backfillQueue.removeFirst();
+        await _backfillCover(id);
+      }
+    } finally {
+      _backfillRunning = false;
+    }
+  }
+
+  Future<void> _backfillCover(String id) async {
+    try {
+      final bytes = await _files.read(id);
+      final cover = await _rust.bookCover(bytes);
+      final hasCover = cover != null && cover.isNotEmpty;
+      if (hasCover) {
+        await _files.writeCover(id, cover);
+      }
+      final updated =
+          await (_db.update(_db.books)..where(
+                (b) =>
+                    b.id.equals(id) &
+                    b.deletedAt.isNull() &
+                    b.coverStatus.equals(CoverStatus.unknown.index),
+              ))
+              .write(
+                BooksCompanion(
+                  coverStatus: Value(
+                    hasCover ? CoverStatus.present : CoverStatus.absent,
+                  ),
+                ),
+              );
+      if (updated == 0 && hasCover) {
+        // The book was deleted while backfilling: remove the written cover.
+        await _files.deleteCover(id);
+      }
+    } on PathNotFoundException {
+      await _markCoverAbsent(id);
+    } on FrbException {
+      await _markCoverAbsent(id);
+    } on Object {
+      // Database may be closed during teardown; ignore silently.
+    }
+  }
+
+  Future<void> _markCoverAbsent(String id) async {
+    try {
+      await (_db.update(_db.books)..where(
+            (b) =>
+                b.id.equals(id) &
+                b.deletedAt.isNull() &
+                b.coverStatus.equals(CoverStatus.unknown.index),
+          ))
+          .write(const BooksCompanion(coverStatus: Value(CoverStatus.absent)));
+    } on Object {
+      // Ignore if DB was closed concurrently.
+    }
+  }
+
+  BookEntry _entry(BookRow row) {
+    if (row.coverStatus == CoverStatus.unknown) {
+      _scheduleCoverBackfill(row.id);
+    }
+    return BookEntry(
+      id: row.id,
+      title: row.title,
+      authors: row.authors,
+      language: row.language,
+      description: row.description,
+      sourceSize: row.sourceSize,
+      coverPath: _coverPathFor(row.id, row.coverStatus),
+      format: row.format,
+      sourceHash: row.sourceHash,
+      converterVersion: row.converterVersion,
+      addedAt: row.addedAt,
+      lastReadAt: row.lastReadAt,
+      position: ReadingPosition(chapter: row.chapter, offset: row.offset),
+      progress: row.progress,
+    );
+  }
 }
 
 /// Provides the app's [BookRepository].
