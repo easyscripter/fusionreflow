@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:fusionreflow/domain/models/book_format.dart';
+import 'package:fusionreflow/domain/models/cover_status.dart';
 
 /// Stores `List<String>` as a JSON array in a text column.
 class StringListConverter extends TypeConverter<List<String>, String> {
@@ -16,7 +17,7 @@ class StringListConverter extends TypeConverter<List<String>, String> {
   String toSql(List<String> value) => jsonEncode(value);
 }
 
-/// Library catalog (schema v2). Rows are soft-deleted via `deletedAt`.
+/// Library catalog (schema v3). Rows are soft-deleted via `deletedAt`.
 @DataClassName('BookRow')
 class Books extends Table {
   /// UUID v4.
@@ -64,6 +65,10 @@ class Books extends Table {
   /// Size of the source file in bytes as reported by the file picker; null —
   /// unknown.
   IntColumn get sourceSize => integer().nullable()();
+
+  /// Cover extraction status ([CoverStatus] index; 0 = unknown).
+  IntColumn get coverStatus =>
+      intEnum<CoverStatus>().withDefault(const Constant(0))();
 
   /// Soft deletion time.
   DateTimeColumn get deletedAt => dateTime().nullable()();

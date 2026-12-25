@@ -6,6 +6,7 @@ import 'package:fusionreflow/ui/core/theme/app_cover_palette.dart';
 import 'package:fusionreflow/ui/core/theme/app_dimens.dart';
 import 'package:fusionreflow/ui/core/theme/app_icons.dart';
 import 'package:fusionreflow/ui/core/widgets/app_icon.dart';
+import 'package:fusionreflow/ui/library/widgets/book_cover.dart';
 
 /// The action chosen in [BookActionsDialog].
 enum BookAction {
@@ -95,17 +96,13 @@ class BookActionsDialog extends StatelessWidget {
                     SizedBox(
                       width: _coverWidth,
                       child: ExcludeSemantics(
-                        // Mockup: the 48 dp cover has no text, just the color.
-                        child: AspectRatio(
-                          aspectRatio: 2 / 3,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: AppCoverPalette.forBook(book.sourceHash),
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.cover,
-                              ),
-                            ),
-                          ),
+                        // Mockup: the 48 dp placeholder has no text, just the
+                        // color.
+                        child: BookCover(
+                          title: book.displayTitle(l10n),
+                          color: AppCoverPalette.forBook(book.sourceHash),
+                          coverPath: book.coverPath,
+                          showPlaceholderText: false,
                         ),
                       ),
                     ),

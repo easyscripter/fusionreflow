@@ -22,5 +22,6 @@ abstract class BookEntry with _$BookEntry {
     DateTime? lastReadAt,
     String? description,
     int? sourceSize,
+    String? coverPath,
   }) = _BookEntry;
 }

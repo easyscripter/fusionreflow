@@ -58,4 +58,25 @@ void main() {
     expect(await service.ids(), isEmpty);
     await service.deleteTemp();
   });
+
+  test('writeCover, deleteCover, coverIds, and deleteCoverTemp', () async {
+    expect(await service.coverIds(), isEmpty);
+    await service.deleteCoverTemp();
+    await service.deleteCover('missing');
+
+    await service.writeCover('a', Uint8List.fromList([9, 8, 7]));
+    final coversDir = await service.coverDirPath();
+    final path = service.coverPathIn(coversDir, 'a');
+    expect(File(path).readAsBytesSync(), [9, 8, 7]);
+    expect(await service.coverIds(), ['a']);
+
+    File('$coversDir/stale.tmp').writeAsBytesSync([1]);
+    expect(await service.coverIds(), ['a']);
+    await service.deleteCoverTemp();
+    expect(Directory(coversDir).listSync(), hasLength(1));
+
+    await service.deleteCover('a');
+    expect(await service.coverIds(), isEmpty);
+    expect(File(path).existsSync(), isFalse);
+  });
 }

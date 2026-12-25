@@ -48,6 +48,12 @@ class RustCoreService {
   Future<rust_book.BookMeta> bookMeta(Uint8List bytes) =>
       rust_book.bookMeta(bytes: bytes);
 
+  /// Reads raw cover image bytes of CBOR-encoded [bytes], or null if none.
+  ///
+  /// Runs on the bridge's thread pool; bridge errors are not caught here.
+  Future<Uint8List?> bookCover(Uint8List bytes) =>
+      rust_book.bookCover(bytes: bytes);
+
   /// Reads the whole book of CBOR-encoded [bytes] for the reader.
   ///
   /// Decoding and mapping run in a background isolate: the answer of a large
