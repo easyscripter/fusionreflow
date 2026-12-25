@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNotNull, isNull;
@@ -697,8 +698,10 @@ void main() {
     final u1 = resolved.firstWhere((b) => b.id == 'u1');
     expect(File(u1.coverPath!).readAsBytesSync(), [7, 8, 9]);
 
-    // Wait for u2 backfill to settle as absent.
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    // Wait deterministically for u2 backfill to settle as absent.
+    await (db.select(db.books)..where((b) => b.id.equals('u2')))
+        .watchSingle()
+        .firstWhere((row) => row.coverStatus == CoverStatus.absent);
     final dbRows = await rows();
     expect(
       dbRows.firstWhere((r) => r.id == 'u1').coverStatus,
@@ -710,7 +713,139 @@ void main() {
     );
     final callsAfter = rust.bookCoverCalls;
     await repo.watchAll().first;
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await pumpEventQueue();
     expect(rust.bookCoverCalls, callsAfter);
+  });
+
+  test('deleting book during backfill does not leave orphan cover', () async {
+    await files.write('u1', _b(10));
+    final started = Completer<void>();
+    final gate = Completer<Uint8List?>();
+    rust.onBookCover = (_) {
+      if (!started.isCompleted) started.complete();
+      return gate.future;
+    };
+    await db
+        .into(db.books)
+        .insert(
+          BooksCompanion.insert(
+            id: 'u1',
+            title: 'Old',
+            authors: const ['A'],
+            format: BookFormat.epub,
+            sourceHash: 'hu1',
+            converterVersion: 'v',
+            addedAt: now,
+            updatedAt: now,
+          ),
+        );
+
+    await repo.watchAll().first;
+    await started.future;
+    await repo.delete('u1');
+    gate.complete(Uint8List.fromList([7, 8, 9]));
+    await pumpEventQueue();
+
+    expect(await files.coverIds(), isEmpty);
+  });
+
+  test('reviving book during backfill keeps new cover intact', () async {
+    await files.write('u1', _b(10));
+    final started = Completer<void>();
+    final gate = Completer<Uint8List?>();
+    rust.onBookCover = (_) {
+      if (!started.isCompleted) started.complete();
+      return gate.future;
+    };
+    await db
+        .into(db.books)
+        .insert(
+          BooksCompanion.insert(
+            id: 'u1',
+            title: 'Old',
+            authors: const ['A'],
+            format: BookFormat.epub,
+            sourceHash: 'h10',
+            converterVersion: 'v',
+            addedAt: now,
+            updatedAt: now,
+          ),
+        );
+
+    await repo.watchAll().first;
+    await started.future;
+    await repo.delete('u1');
+    rust.covers[10] = Uint8List.fromList([99, 98, 97]);
+    final revived = await repo.add(_b(10), BookFormat.epub);
+    expect(revived.id, 'u1');
+
+    // Old backfill finishes with stale cover bytes: must not overwrite or
+    // delete the revived book's cover.
+    gate.complete(Uint8List.fromList([1, 2, 3]));
+    await pumpEventQueue();
+
+    expect(File(revived.coverPath!).readAsBytesSync(), [99, 98, 97]);
+    expect((await rows()).single.coverStatus, CoverStatus.present);
+  });
+
+  test(
+    'reviving deleted book without cover removes stale cover file',
+    () async {
+      rust.covers[1] = Uint8List.fromList([1, 2, 3]);
+      final first = await repo.add(_b(1), BookFormat.epub);
+      await repo.delete(first.id);
+      // Simulate a leftover cover file before revival.
+      await files.writeCover(first.id, Uint8List.fromList([1, 2, 3]));
+
+      rust.covers.remove(1);
+      final revived = await repo.add(_b(1), BookFormat.epub);
+
+      expect(revived.id, first.id);
+      expect(revived.coverPath, isNull);
+      expect(await files.coverIds(), isEmpty);
+      expect((await rows()).single.coverStatus, CoverStatus.absent);
+    },
+  );
+
+  test('backfill marks absent on missing file or bridge error', () async {
+    // u_missing has no .cbor file on disk; u_bad has corrupt bytes (0xFF).
+    await files.write('u_bad', badBookBytes);
+    for (final id in ['u_missing', 'u_bad']) {
+      await db
+          .into(db.books)
+          .insert(
+            BooksCompanion.insert(
+              id: id,
+              title: id,
+              authors: const ['A'],
+              format: BookFormat.epub,
+              sourceHash: 'h_$id',
+              converterVersion: 'v',
+              addedAt: now,
+              updatedAt: now,
+            ),
+          );
+    }
+
+    await repo.watchAll().first;
+    await db
+        .select(db.books)
+        .watch()
+        .firstWhere(
+          (list) => list.every((r) => r.coverStatus == CoverStatus.absent),
+        );
+    expect(await files.coverIds(), isEmpty);
+  });
+
+  test('add rollback deletes cover file when db insert fails', () async {
+    rust.covers[1] = Uint8List.fromList([5, 6, 7]);
+    failing.enabled = true;
+
+    await expectLater(
+      repo.add(_b(1), BookFormat.epub),
+      throwsA(isA<StateError>()),
+    );
+    expect(await files.ids(), isEmpty);
+    expect(await files.coverIds(), isEmpty);
   });
 }

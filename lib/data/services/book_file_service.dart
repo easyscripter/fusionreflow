@@ -23,11 +23,13 @@ class BookFileService {
   Future<Directory> _coversDir() => _subDir('covers');
 
   Future<Directory> _subDir(String name) => _root().then(
-    (root) => Directory('${root.path}/$name').create(recursive: true),
+    (root) =>
+        Directory('${root.path}${Platform.pathSeparator}$name')
+            .create(recursive: true),
   );
 
   File _file(Directory dir, String id, [String ext = _extension]) =>
-      File('${dir.path}/$id$ext');
+      File('${dir.path}${Platform.pathSeparator}$id$ext');
 
   Future<void> _writeAtomic(
     Directory dir,
@@ -94,7 +96,8 @@ class BookFileService {
   Future<String> coverDirPath() async => (await _coversDir()).path;
 
   /// Pure path to the cached cover of book [id] inside [coversDir].
-  String coverPathIn(String coversDir, String id) => '$coversDir/$id';
+  String coverPathIn(String coversDir, String id) =>
+      '$coversDir${Platform.pathSeparator}$id';
 
   /// Atomically writes raw cover image [bytes] for book [id].
   Future<void> writeCover(String id, Uint8List bytes) async {
@@ -118,8 +121,10 @@ class BookFileService {
     await _deleteTempIn(await _coversDir());
   }
 
-  String _name(String path, String ext) =>
-      path.substring(path.lastIndexOf('/') + 1, path.length - ext.length);
+  String _name(String path, String ext) {
+    final sep = path.lastIndexOf(Platform.pathSeparator);
+    return path.substring(sep + 1, path.length - ext.length);
+  }
 }
 
 /// Provides the [BookFileService] rooted in the app support directory.

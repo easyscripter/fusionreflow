@@ -335,6 +335,13 @@ class LocalBookRepository implements BookRepository {
       final cover = await _rust.bookCover(bytes);
       final hasCover = cover != null && cover.isNotEmpty;
       if (hasCover) {
+        // Re-check before writing so a book deleted and revived with a fresh
+        // cover while `bookCover` was running is never overwritten.
+        final current = await (_live()..where((b) => b.id.equals(id)))
+            .getSingleOrNull();
+        if (current == null || current.coverStatus != CoverStatus.unknown) {
+          return;
+        }
         await _files.writeCover(id, cover);
       }
       final updated =
@@ -352,8 +359,13 @@ class LocalBookRepository implements BookRepository {
                 ),
               );
       if (updated == 0 && hasCover) {
-        // The book was deleted while backfilling: remove the written cover.
-        await _files.deleteCover(id);
+        // Only remove the written file if the book is gone or has no cover;
+        // if it was revived with a live cover (`present`), keep its file.
+        final after = await (_live()..where((b) => b.id.equals(id)))
+            .getSingleOrNull();
+        if (after == null || after.coverStatus != CoverStatus.present) {
+          await _files.deleteCover(id);
+        }
       }
     } on PathNotFoundException {
       await _markCoverAbsent(id);

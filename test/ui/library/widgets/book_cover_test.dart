@@ -65,6 +65,15 @@ void main() {
     expect(cover.bottom - title.bottom, lessThan(16));
   });
 
+  testWidgets('hides placeholder text when showPlaceholderText is false', (
+    tester,
+  ) async {
+    await _pump(tester, showPlaceholderText: false);
+
+    expect(find.text('Дюна'), findsNothing);
+    expect(find.text('Фрэнк'), findsNothing);
+  });
+
   testWidgets(
     'renders image when coverPath exists and falls back on missing file',
     (tester) async {

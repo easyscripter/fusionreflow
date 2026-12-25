@@ -58,6 +58,10 @@ class FakeRustCoreService implements RustCoreService {
   /// Number of [bookCover] calls.
   int bookCoverCalls = 0;
 
+  /// Optional custom handler for [bookCover] (e.g. a [Completer] in race
+  /// tests).
+  Future<Uint8List?> Function(Uint8List bytes)? onBookCover;
+
   @override
   Future<BookMeta> bookMeta(Uint8List bytes) async {
     final n = bytes.first;
@@ -75,6 +79,8 @@ class FakeRustCoreService implements RustCoreService {
   @override
   Future<Uint8List?> bookCover(Uint8List bytes) async {
     bookCoverCalls++;
+    final hook = onBookCover;
+    if (hook != null) return await hook(bytes);
     final n = bytes.first;
     if (n == 0xFF) throw const FormatError.corrupt('bad bytes');
     return covers[n];
