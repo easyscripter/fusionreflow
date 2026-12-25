@@ -155,6 +155,65 @@
   },
   "readerSavePositionFailed": "Couldn't save your reading position",
   "readerBookNotFound": "Book not found",
+  "readerBackToLibrary": "Back to library",
+  "readerPageOfApprox": "~{index} of ~{count}",
+  "@readerPageOfApprox": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "readerPageApprox": "~{page}",
+  "@readerPageApprox": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "readerControlsStatus": "Chapter {index} of {count} · {percent}% read",
+  "@readerControlsStatus": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "readerControlsStatusPercent": "{percent}% read",
+  "@readerControlsStatusPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "readerToc": "Contents",
+  "readerTocEmpty": "This book has no table of contents",
+  "readerTocClose": "Close contents",
+  "readerTocExpand": "Expand section",
+  "readerTocCollapse": "Collapse section",
+  "readerProgressSliderLabel": "Jump to page",
+  "pageCountProgress": "Pages · {done} of {total}",
+  "@pageCountProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "importSheetTitle": "Add a book",
   "importSheetFormats": "EPUB, FB2, FB2.ZIP",
   "importSheetFormatsWithPdf": "PDF, EPUB, FB2, FB2.ZIP",

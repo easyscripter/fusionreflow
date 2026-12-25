@@ -295,7 +295,9 @@ void main() {
     expect(h.imports.cancelCalls, 1);
   });
 
-  testWidgets('import success opens reader', (tester) async {
+  testWidgets('import success queues page count and stays in library', (
+    tester,
+  ) async {
     final h = await pumpLibrary(tester);
 
     await startImport(tester);
@@ -303,7 +305,8 @@ void main() {
     await settleImport(tester);
     await tester.pumpAndSettle();
 
-    expect(find.byType(ReaderScreen), findsOneWidget);
+    expect(find.byKey(const Key('library_screen')), findsOneWidget);
+    expect(find.byType(ReaderScreen), findsNothing);
     expect(h.books.added, hasLength(1));
   });
 

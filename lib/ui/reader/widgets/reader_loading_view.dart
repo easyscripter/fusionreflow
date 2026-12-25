@@ -9,12 +9,14 @@ class ReaderLoadingView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-    child: SizedBox.square(
-      dimension: 40,
-      child: CircularProgressIndicator(
-        strokeWidth: 4,
-        color: palette.accent,
-        backgroundColor: palette.surfaceVariant,
+    child: RepaintBoundary(
+      child: SizedBox.square(
+        dimension: 40,
+        child: CircularProgressIndicator(
+          strokeWidth: 4,
+          color: palette.accent,
+          backgroundColor: palette.surfaceVariant,
+        ),
       ),
     ),
   );

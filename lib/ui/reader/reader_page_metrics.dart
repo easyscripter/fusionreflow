@@ -1,9 +1,29 @@
 import 'dart:math' as math;
+import 'dart:ui' show DisplayFeatureType;
 
 import 'package:flow_render/flow_render.dart';
-import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart';
 import 'package:fusionreflow/ui/core/theme/reader_palette.dart';
 import 'package:fusionreflow/utils/window_size_class.dart';
+
+/// Top inset (status bar / top display cutout) used by the reader header.
+double readerTopInsetOf(MediaQueryData media) {
+  final cutout = media.displayFeatures
+      // Only a cutout on the top edge covers the header; a side one (the
+      // phone turned) does not.
+      .where((f) => f.type == DisplayFeatureType.cutout && f.bounds.top <= 0)
+      .fold<double>(0, (m, f) => math.max(m, f.bounds.bottom));
+  return math.max(math.max(media.padding.top, media.viewPadding.top), cutout);
+}
+
+/// Page text viewport inside an available [area] for the given [topInset].
+Size readerViewportOf(Size area, double topInset) => Size(
+  area.width,
+  (area.height - readerHeaderHeightFor(topInset) - readerFooterHeight).clamp(
+    1,
+    double.infinity,
+  ),
+);
 
 /// Height of the header (chapter title) above the page text.
 const double readerHeaderHeight = 64;

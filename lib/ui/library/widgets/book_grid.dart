@@ -6,6 +6,7 @@ import 'package:fusionreflow/ui/core/theme/app_dimens.dart';
 import 'package:fusionreflow/ui/import/view_models/import_state.dart';
 import 'package:fusionreflow/ui/import/widgets/importing_book_card.dart';
 import 'package:fusionreflow/ui/library/widgets/book_card.dart';
+import 'package:fusionreflow/ui/reader/view_models/page_count_queue_view_model.dart';
 
 /// Ленивая сетка книг (sliver); при импорте первой идёт карточка конвертации.
 class BookGrid extends StatelessWidget {
@@ -13,6 +14,7 @@ class BookGrid extends StatelessWidget {
   const new({
     required this.books,
     this.importing,
+    this.pageCounts = const {},
     this.onBookLongPress,
     super.key,
   });
@@ -22,6 +24,9 @@ class BookGrid extends StatelessWidget {
   /// Long press on a book; the import card ignores it.
   final void Function(BookEntry book)? onBookLongPress;
   final ImportRunning? importing;
+
+  /// Active background page-counting statuses by book id.
+  final Map<String, PageCountTaskStatus> pageCounts;
 
   /// Ширина колонки не меньше этого значения, dp.
   static const double columnWidth = 150;
@@ -61,6 +66,7 @@ class BookGrid extends StatelessWidget {
               final book = books[i - extra];
               return BookCard(
                 book: book,
+                pageCountStatus: pageCounts[book.id],
                 onLongPress: onBookLongPress == null
                     ? null
                     : () => onBookLongPress!(book),

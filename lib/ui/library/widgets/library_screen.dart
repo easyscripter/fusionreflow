@@ -1,7 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fusionreflow/l10n/app_localizations.dart';
-import 'package:fusionreflow/routing/app_routes.dart';
+import 'package:fusionreflow/ui/core/theme/reader_palette.dart';
 import 'package:fusionreflow/ui/import/view_models/import_state.dart';
 import 'package:fusionreflow/ui/import/view_models/import_view_model.dart';
 import 'package:fusionreflow/ui/import/widgets/import_message_dialog.dart';
@@ -11,7 +13,8 @@ import 'package:fusionreflow/ui/library/widgets/library_content.dart';
 import 'package:fusionreflow/ui/library/widgets/library_empty_view.dart';
 import 'package:fusionreflow/ui/library/widgets/library_error_view.dart';
 import 'package:fusionreflow/ui/library/widgets/library_header.dart';
-import 'package:go_router/go_router.dart';
+import 'package:fusionreflow/ui/reader/reader_page_metrics.dart';
+import 'package:fusionreflow/ui/reader/view_models/page_count_queue_view_model.dart';
 
 /// Раздел «Библиотека»: книги, «Продолжить чтение», сортировка, импорт.
 class LibraryScreen extends ConsumerWidget {
@@ -24,7 +27,17 @@ class LibraryScreen extends ConsumerWidget {
       final vm = ref.read(importViewModelProvider.notifier);
       switch (next) {
         case ImportAdded(:final bookId):
-          context.push<void>(AppRoutes.readerOf(bookId)).ignore();
+          final media = MediaQuery.of(context);
+          final size = readerViewportOf(media.size, readerTopInsetOf(media));
+          final palette = Theme.of(context).brightness == Brightness.dark
+              ? ReaderPalette.dark
+              : ReaderPalette.light;
+          final style = ReaderPageMetrics.of(media.size.width).style(palette);
+          unawaited(
+            ref
+                .read(pageCountQueueViewModelProvider.notifier)
+                .enqueue(bookId, size, style),
+          );
           vm.acknowledge();
         case final ImportFailedState failed:
           // Закрытие жестом или по фону — то же, что «Закрыть».

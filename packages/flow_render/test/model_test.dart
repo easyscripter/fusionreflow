@@ -106,4 +106,25 @@ void main() {
       isFalse,
     );
   });
+
+  test('flow_toc_entry_equality_and_book_toc', () {
+    const e1 = FlowTocEntry(title: 'Chapter 1', level: 1, sectionIndex: 0);
+    const e2 = FlowTocEntry(title: 'Chapter 1', level: 1, sectionIndex: 0);
+    const e3 = FlowTocEntry(title: 'Chapter 2', level: 2, sectionIndex: 1);
+    expect(e1, e2);
+    expect(e1.hashCode, e2.hashCode);
+    expect(e1 == e3, isFalse);
+
+    const section = FlowSection([FlowRule()]);
+    const defaultBook = FlowBook('B', [section]);
+    expect(defaultBook.toc, isEmpty);
+
+    const bookA = FlowBook('B', [section], toc: [e1]);
+    const bookB = FlowBook('B', [section], toc: [e2]);
+    const bookC = FlowBook('B', [section], toc: [e3]);
+    expect(bookA, bookB);
+    expect(bookA.hashCode, bookB.hashCode);
+    expect(bookA == bookC, isFalse);
+    expect(bookA == defaultBook, isFalse);
+  });
 }

@@ -96,6 +96,7 @@ class LocalBookRepository implements BookRepository {
     _coversDir = await _files.coverDirPath();
     await _files.deleteTemp();
     await _files.deleteCoverTemp();
+    await _files.deletePageCountTemp();
     final live =
         (await (_db.selectOnly(_db.books)
                   ..addColumns([_db.books.id])
@@ -108,6 +109,9 @@ class LocalBookRepository implements BookRepository {
     }
     for (final id in await _files.coverIds()) {
       if (!live.contains(id)) await _files.deleteCover(id);
+    }
+    for (final id in await _files.pageCountIds()) {
+      if (!live.contains(id)) await _files.deletePageCounts(id);
     }
   }
 
@@ -294,6 +298,7 @@ class LocalBookRepository implements BookRepository {
     if (updated > 0) {
       await _files.delete(id);
       await _files.deleteCover(id);
+      await _files.deletePageCounts(id);
     }
   }
 

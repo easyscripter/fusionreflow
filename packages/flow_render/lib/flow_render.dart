@@ -9,4 +9,5 @@ export 'src/layout/line_breaker.dart';
 export 'src/model/flow_block.dart';
 export 'src/model/flow_book.dart';
 export 'src/model/flow_span.dart';
+export 'src/model/flow_toc_entry.dart';
 export 'src/style/flow_style.dart';

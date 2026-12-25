@@ -299,4 +299,124 @@ void main() {
     expect(blocks[15], const FlowRule());
     expect(blocks, hasLength(16));
   });
+
+  test('maps_toc_preserving_levels_and_duplicate_blocks', () {
+    final book = flowBookOf(
+      _book(
+        [for (var i = 0; i < 8; i++) _p('p$i')],
+        toc: [
+          _toc(0, 'Часть\u00AD 1'),
+          _toc(0, 'Глава 1', level: 2),
+          _toc(5, 'Глава 2', level: 2),
+        ],
+      ),
+    );
+    expect(book.toc, const [
+      FlowTocEntry(title: 'Часть 1', level: 1, sectionIndex: 0),
+      FlowTocEntry(title: 'Глава 1', level: 2, sectionIndex: 0),
+      FlowTocEntry(title: 'Глава 2', level: 2, sectionIndex: 1),
+    ]);
+  });
+
+  test('maps_toc_skips_invalid_and_empty_entries', () {
+    final book = flowBookOf(
+      _book(
+        [for (var i = 0; i < 6; i++) _p('p$i')],
+        toc: [
+          _toc(0, 'Вступление', level: 0),
+          _toc(2, '   \u00AD  '),
+          _toc(999, 'За пределами'),
+          _toc(-1, 'Отрицательный'),
+          _toc(3, 'Глава'),
+        ],
+      ),
+    );
+    expect(book.toc, const [
+      FlowTocEntry(title: 'Вступление', level: 1, sectionIndex: 0),
+      FlowTocEntry(title: 'Глава', level: 1, sectionIndex: 2),
+    ]);
+  });
+
+  test('maps_toc_from_headings_when_book_toc_empty', () {
+    final book = flowBookOf(
+      _book([
+        _h('Часть\u00AD один', 1),
+        _p('a'),
+        _p('b'),
+        _h('Глава один', 2),
+        _p('c'),
+      ]),
+    );
+    expect(book.toc, const [
+      FlowTocEntry(title: 'Часть один', level: 1, sectionIndex: 0),
+      FlowTocEntry(title: 'Глава один', level: 2, sectionIndex: 1),
+    ]);
+  });
+
+  test('maps_empty_toc_for_chunked_book', () {
+    final book = flowBookOf(_book([for (var i = 0; i < 450; i++) _p('p')]));
+    expect(book.toc, isEmpty);
+  });
+
+  test('splits_oversized_toc_section_into_batches_keeping_toc_valid', () {
+    final blocks = [
+      _h('Глава 1', 1),
+      for (var i = 1; i < 500; i++) _p('p$i'),
+      _h('Глава 2', 1),
+      for (var i = 501; i < 550; i++) _p('p$i'),
+    ];
+    final book = flowBookOf(
+      _book(blocks, toc: [_toc(0, 'Глава 1'), _toc(500, 'Глава 2')]),
+    );
+    expect(_lengths(book), [200, 200, 100, 50]);
+    expect(book.sections.map((s) => s.title), [
+      'Глава 1',
+      null,
+      null,
+      'Глава 2',
+    ]);
+    expect(book.sections.any((s) => s.chunk), isFalse);
+    expect(book.toc, const [
+      FlowTocEntry(title: 'Глава 1', level: 1, sectionIndex: 0),
+      FlowTocEntry(title: 'Глава 2', level: 1, sectionIndex: 3),
+    ]);
+  });
+
+  test('splits_oversized_toc_section_at_internal_heading_when_in_window', () {
+    final blocks = [
+      _h('Глава 1', 1),
+      for (var i = 1; i < 150; i++) _p('p$i'),
+      _h('Подглава 1.1', 2),
+      for (var i = 151; i < 320; i++) _p('p$i'),
+      _h('Подглава 1.2', 3),
+      for (var i = 321; i < 420; i++) _p('p$i'),
+    ];
+    final book = flowBookOf(_book(blocks, toc: [_toc(0, 'Глава 1')]));
+    expect(_lengths(book), [150, 170, 100]);
+    expect(book.sections.map((s) => s.title), ['Глава 1', null, null]);
+    expect(book.toc, const [
+      FlowTocEntry(title: 'Глава 1', level: 1, sectionIndex: 0),
+    ]);
+  });
+
+  test('splits_oversized_heading_section_without_toc', () {
+    final blocks = [
+      _h('Глава 1', 1),
+      for (var i = 1; i < 450; i++) _p('p$i'),
+      _h('Глава 2', 1),
+      for (var i = 451; i < 470; i++) _p('p$i'),
+    ];
+    final book = flowBookOf(_book(blocks));
+    expect(_lengths(book), [200, 200, 50, 20]);
+    expect(book.sections.map((s) => s.title), [
+      'Глава 1',
+      null,
+      null,
+      'Глава 2',
+    ]);
+    expect(book.toc, const [
+      FlowTocEntry(title: 'Глава 1', level: 1, sectionIndex: 0),
+      FlowTocEntry(title: 'Глава 2', level: 1, sectionIndex: 3),
+    ]);
+  });
 }

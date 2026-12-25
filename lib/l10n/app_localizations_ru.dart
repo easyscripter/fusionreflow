@@ -248,6 +248,52 @@ class AppLocalizationsRu extends AppLocalizations {
   String get readerBookNotFound => 'Книга не найдена';
 
   @override
+  String get readerBackToLibrary => 'Назад в библиотеку';
+
+  @override
+  String readerPageOfApprox(int index, int count) {
+    return '~$index из ~$count';
+  }
+
+  @override
+  String readerPageApprox(int page) {
+    return '~$page';
+  }
+
+  @override
+  String readerControlsStatus(int index, int count, int percent) {
+    return 'Глава $index из $count · прочитано $percent%';
+  }
+
+  @override
+  String readerControlsStatusPercent(int percent) {
+    return 'Прочитано $percent%';
+  }
+
+  @override
+  String get readerToc => 'Оглавление';
+
+  @override
+  String get readerTocEmpty => 'В этой книге нет оглавления';
+
+  @override
+  String get readerTocClose => 'Закрыть оглавление';
+
+  @override
+  String get readerTocExpand => 'Развернуть раздел';
+
+  @override
+  String get readerTocCollapse => 'Свернуть раздел';
+
+  @override
+  String get readerProgressSliderLabel => 'Переход по страницам';
+
+  @override
+  String pageCountProgress(int done, int total) {
+    return 'Страницы · $done из $total';
+  }
+
+  @override
   String get importSheetTitle => 'Добавить книгу';
 
   @override

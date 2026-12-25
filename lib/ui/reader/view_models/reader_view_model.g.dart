@@ -9,17 +9,23 @@ part of 'reader_view_model.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// Reading of book [bookId]: opens it at the saved position, lays out the
-/// current chapter and its neighbours, turns pages and saves the place.
+/// current chapter and its neighbours, counts remaining chapters in the
+/// background, turns pages, jumps by section or global page, and saves the
+/// place.
 
 @ProviderFor(ReaderViewModel)
 final readerViewModelProvider = ReaderViewModelFamily._();
 
 /// Reading of book [bookId]: opens it at the saved position, lays out the
-/// current chapter and its neighbours, turns pages and saves the place.
+/// current chapter and its neighbours, counts remaining chapters in the
+/// background, turns pages, jumps by section or global page, and saves the
+/// place.
 final class ReaderViewModelProvider
     extends $AsyncNotifierProvider<ReaderViewModel, ReaderState> {
   /// Reading of book [bookId]: opens it at the saved position, lays out the
-  /// current chapter and its neighbours, turns pages and saves the place.
+  /// current chapter and its neighbours, counts remaining chapters in the
+  /// background, turns pages, jumps by section or global page, and saves the
+  /// place.
   ReaderViewModelProvider._({
     required ReaderViewModelFamily super.from,
     required String super.argument,
@@ -56,10 +62,12 @@ final class ReaderViewModelProvider
   }
 }
 
-String _$readerViewModelHash() => r'0f5d4ee171ad6eba56e8e03ef088a97dcedc5e6e';
+String _$readerViewModelHash() => r'5616f28669cd7bba39c6655394e30d8adf1582c0';
 
 /// Reading of book [bookId]: opens it at the saved position, lays out the
-/// current chapter and its neighbours, turns pages and saves the place.
+/// current chapter and its neighbours, counts remaining chapters in the
+/// background, turns pages, jumps by section or global page, and saves the
+/// place.
 
 final class ReaderViewModelFamily extends $Family
     with
@@ -80,7 +88,9 @@ final class ReaderViewModelFamily extends $Family
       );
 
   /// Reading of book [bookId]: opens it at the saved position, lays out the
-  /// current chapter and its neighbours, turns pages and saves the place.
+  /// current chapter and its neighbours, counts remaining chapters in the
+  /// background, turns pages, jumps by section or global page, and saves the
+  /// place.
 
   ReaderViewModelProvider call(String bookId) =>
       ReaderViewModelProvider._(argument: bookId, from: this);
@@ -90,7 +100,9 @@ final class ReaderViewModelFamily extends $Family
 }
 
 /// Reading of book [bookId]: opens it at the saved position, lays out the
-/// current chapter and its neighbours, turns pages and saves the place.
+/// current chapter and its neighbours, counts remaining chapters in the
+/// background, turns pages, jumps by section or global page, and saves the
+/// place.
 
 abstract class _$ReaderViewModel extends $AsyncNotifier<ReaderState> {
   late final _$args = ref.$arg as String;

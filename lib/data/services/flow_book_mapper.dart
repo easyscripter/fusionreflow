@@ -10,6 +10,9 @@ const int _chunkBlocks = 200;
 /// Deepest heading that starts a chapter when there is no table of contents.
 const int _chapterHeadingLevel = 2;
 
+/// Deepest heading preferred when splitting an oversized chapter into batches.
+const int _splitHeadingLevel = 3;
+
 const _softHyphen = '­';
 
 /// Converts the bridge book into the render model: chapters of blocks.
@@ -29,7 +32,56 @@ FlowBook flowBookOf(rb.Book book) {
       ),
     );
   }
-  return FlowBook(book.meta.title, sections);
+  return FlowBook(
+    book.meta.title,
+    sections,
+    toc: _tocEntries(book, starts, chunks: chunks),
+  );
+}
+
+List<FlowTocEntry> _tocEntries(
+  rb.Book book,
+  List<int> starts, {
+  required bool chunks,
+}) {
+  final count = book.blocks.length;
+  final startToSection = {for (var i = 0; i < starts.length; i++) starts[i]: i};
+  final hasValidToc = book.toc.any(
+    (entry) => entry.block >= BigInt.zero && entry.block < BigInt.from(count),
+  );
+  if (hasValidToc) {
+    final result = <FlowTocEntry>[];
+    for (final entry in book.toc) {
+      if (entry.block < BigInt.zero || entry.block >= BigInt.from(count)) {
+        continue;
+      }
+      final sectionIndex = startToSection[entry.block.toInt()];
+      if (sectionIndex == null) continue;
+      final title = entry.title.replaceAll(_softHyphen, '').trim();
+      if (title.isEmpty) continue;
+      result.add(
+        FlowTocEntry(
+          title: title,
+          level: entry.level < 1 ? 1 : entry.level,
+          sectionIndex: sectionIndex,
+        ),
+      );
+    }
+    return result;
+  }
+  if (chunks) return const [];
+  final result = <FlowTocEntry>[];
+  for (var i = 0; i < starts.length; i++) {
+    final start = starts[i];
+    if (start >= count) continue;
+    final level = _headingLevel(book.blocks[start]);
+    if (level < 1 || level > _chapterHeadingLevel) continue;
+    final block = book.blocks[start].block as rb.Block_Heading;
+    final title = _plain(block.inlines).replaceAll(_softHyphen, '').trim();
+    if (title.isEmpty) continue;
+    result.add(FlowTocEntry(title: title, level: level, sectionIndex: i));
+  }
+  return result;
 }
 
 /// Sorted block indices where chapters start; always begins with 0. `chunks`
@@ -53,7 +105,35 @@ FlowBook flowBookOf(rb.Book book) {
       chunks: true,
     );
   }
-  return (starts: ({0, ...starts}.toList())..sort(), chunks: false);
+  final sorted = ({0, ...starts}.toList())..sort();
+  return (starts: _splitOversized(sorted, book.blocks), chunks: false);
+}
+
+/// Splits intervals longer than [_chunkBlocks] blocks while keeping every
+/// boundary in [baseStarts] intact. Inside an oversized interval, prefers the
+/// last heading with level <= [_splitHeadingLevel] within the window.
+List<int> _splitOversized(List<int> baseStarts, List<rb.BlockNode> blocks) {
+  final count = blocks.length;
+  final result = <int>[];
+  for (var i = 0; i < baseStarts.length; i++) {
+    final start = baseStarts[i];
+    final end = i + 1 < baseStarts.length ? baseStarts[i + 1] : count;
+    var cursor = start;
+    result.add(cursor);
+    while (end - cursor > _chunkBlocks) {
+      final limit = cursor + _chunkBlocks;
+      int? headingCut;
+      for (var j = limit; j > cursor; j--) {
+        if (_headingLevel(blocks[j]) <= _splitHeadingLevel) {
+          headingCut = j;
+          break;
+        }
+      }
+      cursor = headingCut ?? limit;
+      result.add(cursor);
+    }
+  }
+  return result;
 }
 
 /// Heading level of [node], or a huge number for other blocks.
