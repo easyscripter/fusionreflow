@@ -8,6 +8,7 @@ import 'package:fusionreflow/ui/library/widgets/book_actions_flow.dart';
 import 'package:fusionreflow/ui/library/widgets/book_grid.dart';
 import 'package:fusionreflow/ui/library/widgets/continue_reading_card.dart';
 import 'package:fusionreflow/ui/library/widgets/library_sort_bar.dart';
+import 'package:fusionreflow/ui/reader/view_models/page_count_queue_view_model.dart';
 
 /// Книги библиотеки: «Продолжить чтение», сортировка и сетка.
 class LibraryContent extends ConsumerWidget {
@@ -19,6 +20,7 @@ class LibraryContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final hero = state.continueReading;
+    final pageCounts = ref.watch(pageCountQueueViewModelProvider);
     const side = EdgeInsets.symmetric(horizontal: AppSpacing.s20);
     return CustomScrollView(
       slivers: [
@@ -47,6 +49,7 @@ class LibraryContent extends ConsumerWidget {
         BookGrid(
           books: state.books,
           importing: importing,
+          pageCounts: pageCounts,
           onBookLongPress: (book) => showBookActions(context, ref, book),
         ),
       ],

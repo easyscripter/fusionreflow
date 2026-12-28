@@ -23,7 +23,7 @@ const double _brokenImageLines = 3;
 const double _captionGap = 8;
 
 /// Longest stretch of layout work without giving the event loop a turn.
-const int _sliceMs = 8;
+const int _sliceMs = 4;
 
 /// A piece of a block that never splits across pages: a text line, an image,
 /// a table row.

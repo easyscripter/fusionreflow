@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fusionreflow/config/background_processing_coordinator.dart';
 import 'package:fusionreflow/l10n/app_localizations.dart';
 import 'package:fusionreflow/ui/core/theme/app_dimens.dart';
 import 'package:fusionreflow/ui/core/theme/app_icons.dart';
@@ -9,7 +11,7 @@ import 'package:fusionreflow/utils/window_size_class.dart';
 import 'package:go_router/go_router.dart';
 
 /// Оболочка приложения: нижняя панель на телефоне, боковая рейка на планшете.
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   /// Creates the shell around the current section.
   const new({required this.navigationShell, super.key});
 
@@ -26,7 +28,8 @@ class AppShell extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(backgroundProcessingCoordinatorProvider);
     final l10n = AppLocalizations.of(context);
     final index = navigationShell.currentIndex;
     final wide =

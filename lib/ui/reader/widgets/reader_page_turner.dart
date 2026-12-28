@@ -16,7 +16,9 @@ const double _flingSpeed = 700;
 const Duration _turnDuration = Duration(milliseconds: 250);
 
 /// Shows [current] and turns to [previous] / [next] by a drag (the page
-/// slides under the finger) or a tap at an edge; the middle does nothing.
+/// slides under the finger) or a tap at an edge; the middle calls
+/// [onCenterTap]. When [controlsOpen] is true, tapping anywhere calls
+/// [onCenterTap] and drags are ignored.
 class ReaderPageTurner extends StatefulWidget {
   const new({
     required this.current,
@@ -24,6 +26,9 @@ class ReaderPageTurner extends StatefulWidget {
     required this.onTurn,
     this.previous,
     this.next,
+    this.onCenterTap,
+    this.controlsOpen = false,
+    this.edgeGestureExclusion = 20,
     super.key,
   });
 
@@ -34,6 +39,16 @@ class ReaderPageTurner extends StatefulWidget {
 
   /// Called with +1 or -1 when the slide has ended.
   final ValueChanged<int> onTurn;
+
+  /// Called when the reader taps the center zone (or anywhere while
+  /// [controlsOpen] is true).
+  final VoidCallback? onCenterTap;
+
+  /// When true, taps dismiss controls instead of turning and drags are ignored.
+  final bool controlsOpen;
+
+  /// Width of left and right edge zones reserved for system back gestures.
+  final double edgeGestureExclusion;
 
   @override
   State<ReaderPageTurner> createState() => _ReaderPageTurnerState();
@@ -53,6 +68,7 @@ class _ReaderPageTurnerState extends State<ReaderPageTurner>
   double _from = 0;
   double _to = 0;
   int _turning = 0;
+  bool _dragIgnored = false;
 
   /// Pictures of the shown page and its neighbours, so a turn does not wait.
   void _loadImages() {
@@ -123,8 +139,16 @@ class _ReaderPageTurnerState extends State<ReaderPageTurner>
     _slide(-direction * width, turn: direction);
   }
 
+  void _dragStart(DragStartDetails details, double width) {
+    final x = details.localPosition.dx;
+    _dragIgnored =
+        widget.controlsOpen ||
+        x < widget.edgeGestureExclusion ||
+        x > width - widget.edgeGestureExclusion;
+  }
+
   void _dragUpdate(DragUpdateDetails details, double width) {
-    if (_turning != 0) return;
+    if (_dragIgnored || _turning != 0) return;
     _controller.stop();
     setState(() {
       _offset = (_offset + details.delta.dx).clamp(
@@ -135,6 +159,10 @@ class _ReaderPageTurnerState extends State<ReaderPageTurner>
   }
 
   void _dragEnd(DragEndDetails details, double width) {
+    if (_dragIgnored) {
+      _dragIgnored = false;
+      return;
+    }
     if (_turning != 0) return;
     final speed = details.primaryVelocity ?? 0;
     final direction = _offset < -width * _turnShare || speed < -_flingSpeed
@@ -150,11 +178,17 @@ class _ReaderPageTurnerState extends State<ReaderPageTurner>
   }
 
   void _tap(TapUpDetails details, double width) {
+    if (widget.controlsOpen) {
+      widget.onCenterTap?.call();
+      return;
+    }
     final x = details.localPosition.dx;
     if (x < width * _tapZone) {
       _turn(-1, width);
     } else if (x > width * (1 - _tapZone)) {
       _turn(1, width);
+    } else {
+      widget.onCenterTap?.call();
     }
   }
 
@@ -180,6 +214,7 @@ class _ReaderPageTurnerState extends State<ReaderPageTurner>
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
           onTapUp: (details) => _tap(details, width),
+          onHorizontalDragStart: (details) => _dragStart(details, width),
           onHorizontalDragUpdate: (details) => _dragUpdate(details, width),
           onHorizontalDragEnd: (details) => _dragEnd(details, width),
           child: ClipRect(

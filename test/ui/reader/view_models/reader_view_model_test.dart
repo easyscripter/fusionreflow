@@ -6,12 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fusionreflow/config/flow_paginator_provider.dart';
 import 'package:fusionreflow/data/repositories/book_exceptions.dart';
 import 'package:fusionreflow/data/repositories/book_repository.dart';
+import 'package:fusionreflow/data/repositories/page_count_repository.dart';
 import 'package:fusionreflow/domain/models/reading_position.dart';
 import 'package:fusionreflow/ui/reader/view_models/reader_state.dart';
 import 'package:fusionreflow/ui/reader/view_models/reader_view_model.dart';
 
 import '../../../helpers/book_entry.dart';
 import '../../../helpers/fake_book_repository.dart';
+import '../../../helpers/fake_page_count_repository.dart';
 import '../../../helpers/fake_paginators.dart';
 import '../../../helpers/reader_fixtures.dart';
 
@@ -32,14 +34,22 @@ void main() {
     FlowBook? book,
     Size? size = portrait,
     FlowPaginator? paginator,
+    FlowPaginator? backgroundPaginator,
   }) async {
     repo = FakeBookRepository([bookEntry(id: _id, position: position)])
       ..opened[_id] = book ?? threeChapters();
     container = ProviderContainer(
       overrides: [
         bookRepositoryProvider.overrideWithValue(repo),
+        pageCountRepositoryProvider.overrideWithValue(
+          FakePageCountRepository(),
+        ),
         if (paginator != null)
           flowPaginatorProvider.overrideWithValue(paginator),
+        if (backgroundPaginator != null)
+          backgroundFlowPaginatorProvider.overrideWithValue(
+            backgroundPaginator,
+          ),
       ],
     );
     addTearDown(container.dispose);
@@ -327,4 +337,137 @@ void main() {
     expect(state.progress, closeTo((2603 + 30000) / 5129408, 1e-12));
     expect(state.progress * 100, lessThan(1));
   });
+
+  FlowBook sixChapters() => FlowBook('Шесть глав', [
+    for (var i = 0; i < 6; i++)
+      FlowSection([
+        FlowText([FlowTextSpan('Слово ' * 400)]),
+      ], title: 'Глава ${i + 1}'),
+  ]);
+
+  Future<void> waitForExactCounts() async {
+    for (var i = 0; i < 50; i++) {
+      if (state().isTotalExact) return;
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
+
+  test(
+    'background_counts_all_chapters_without_keeping_distant_pages',
+    () async {
+      await start(book: sixChapters());
+      await waitForExactCounts();
+
+      final s = state();
+      expect(s.isTotalExact, isTrue);
+      expect(s.chapterPageCounts, hasLength(6));
+      expect(s.chapterPageCounts.every((c) => c != null && c >= 1), isTrue);
+      expect(s.pages.keys.toSet(), {0, 1});
+    },
+  );
+
+  test('relayout_cancels_stale_background_count', () async {
+    final paginator = GatedPaginator();
+    await start(
+      size: null,
+      book: sixChapters(),
+      paginator: paginator,
+      backgroundPaginator: paginator,
+    );
+
+    final first = vm().setViewport(portrait, testFlowStyle);
+    final second = vm().setViewport(landscape, testFlowStyle);
+    await paginator.release(landscape);
+    await paginator.release(portrait);
+    await Future.wait([first, second]);
+    await waitForExactCounts();
+
+    final s = state();
+    expect(s.viewport, landscape);
+    expect(s.isTotalExact, isTrue);
+    expect(s.chapterPageCounts, everyElement(1));
+  });
+
+  test('jump_to_section_loads_chapter_and_saves_position', () async {
+    await start(book: sixChapters());
+    await waitForExactCounts();
+    final countsBefore = List<int?>.from(state().chapterPageCounts);
+
+    await vm().jumpToSection(4);
+
+    final s = state();
+    expect(s.position, const ReadingPosition(chapter: 4, offset: 0));
+    expect(s.pageIndex, 0);
+    expect(s.pages.keys.toSet(), {3, 4, 5});
+    expect(s.chapterPageCounts, countsBefore);
+    expect(repo.saved.last.$2, const ReadingPosition(chapter: 4, offset: 0));
+  });
+
+  test('jump_to_global_page_lands_on_target_page_and_saves', () async {
+    await start(book: sixChapters());
+    await waitForExactCounts();
+    final targetGlobal = (state().totalPages ~/ 2).clamp(2, state().totalPages);
+    final expected = state().pageMetrics.locate(targetGlobal);
+
+    await vm().jumpToGlobalPage(targetGlobal);
+
+    final s = state();
+    expect(s.chapterIndex, expected.chapter);
+    expect(s.pageIndex, expected.pageIndex);
+    expect(s.position.offset, s.currentPage!.start);
+    expect(repo.saved.last.$2, s.position);
+  });
+
+  test('jump_clamps_out_of_range_values', () async {
+    await start(book: sixChapters());
+    await waitForExactCounts();
+
+    await vm().jumpToSection(999);
+    expect(state().chapterIndex, 5);
+    expect(state().pageIndex, 0);
+
+    await vm().jumpToGlobalPage(0);
+    expect(state().chapterIndex, 0);
+    expect(state().pageIndex, 0);
+    expect(state().globalPage, 1);
+  });
+
+  test('background_count_uses_background_paginator', () async {
+    final bgPaginator = _RecordingPaginator();
+    final fgPaginator = _RecordingPaginator();
+    await start(
+      book: sixChapters(),
+      paginator: fgPaginator,
+      backgroundPaginator: bgPaginator,
+    );
+    await waitForExactCounts();
+
+    // Foreground laid out chapter 0 and neighbour 1.
+    expect(fgPaginator.calls, 2);
+    // Background counted chapters 2, 3, 4, 5.
+    expect(bgPaginator.calls, 4);
+    expect(state().isTotalExact, isTrue);
+  });
 }
+
+class _RecordingPaginator implements FlowPaginator {
+  int calls = 0;
+
+  @override
+  LineBreaker get lineBreaker => const GreedyLineBreaker();
+
+  @override
+  Future<void> Function() get pause => _noPause;
+
+  @override
+  Future<List<FlowPage>> paginate(
+    FlowSection section,
+    Size size,
+    FlowStyle style,
+  ) {
+    calls++;
+    return testPaginator.paginate(section, size, style);
+  }
+}
+
+Future<void> _noPause() async {}

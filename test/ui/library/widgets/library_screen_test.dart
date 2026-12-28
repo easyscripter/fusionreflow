@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fusionreflow/data/services/document_channel.dart';
 import 'package:fusionreflow/domain/models/book_format.dart';
 import 'package:fusionreflow/domain/models/import_update.dart';
+import 'package:fusionreflow/domain/models/page_count_key.dart';
 import 'package:fusionreflow/ui/core/theme/app_icons.dart';
 import 'package:fusionreflow/ui/core/widgets/app_icon.dart';
 import 'package:fusionreflow/ui/import/widgets/importing_book_card.dart';
 import 'package:fusionreflow/ui/library/widgets/book_card.dart';
 import 'package:fusionreflow/ui/library/widgets/continue_reading_card.dart';
 import 'package:fusionreflow/ui/library/widgets/library_empty_view.dart';
+import 'package:fusionreflow/ui/reader/reader_layout_snapshot.dart';
+import 'package:fusionreflow/ui/reader/view_models/page_count_queue_view_model.dart';
 import 'package:fusionreflow/ui/reader/widgets/reader_screen.dart';
 import 'package:fusionreflow/ui/spikes/widgets/hyphen_spike_screen.dart';
 
@@ -295,7 +299,9 @@ void main() {
     expect(h.imports.cancelCalls, 1);
   });
 
-  testWidgets('import success opens reader', (tester) async {
+  testWidgets('import success queues page count and stays in library', (
+    tester,
+  ) async {
     final h = await pumpLibrary(tester);
 
     await startImport(tester);
@@ -303,7 +309,8 @@ void main() {
     await settleImport(tester);
     await tester.pumpAndSettle();
 
-    expect(find.byType(ReaderScreen), findsOneWidget);
+    expect(find.byKey(const Key('library_screen')), findsOneWidget);
+    expect(find.byType(ReaderScreen), findsNothing);
     expect(h.books.added, hasLength(1));
   });
 
@@ -379,4 +386,52 @@ void main() {
     expect(bar.semanticsLabel, '10%');
     semantics.dispose();
   });
+
+  testWidgets('library screen updates readerLayoutSnapshotProvider', (
+    tester,
+  ) async {
+    await pumpLibrary(tester, books: [bookEntry()]);
+    await tester.pump();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byKey(const Key('library_screen'))),
+    );
+    expect(container.read(readerLayoutSnapshotProvider), isNotNull);
+  });
+
+  testWidgets(
+    'book card shows page count progress while another book can be opened',
+    (tester) async {
+      await pumpLibrary(
+        tester,
+        books: [
+          bookEntry(id: 'counting', title: 'Считается', addedAt: _t(2)),
+          bookEntry(id: 'other', title: 'Другая', addedAt: _t(1)),
+        ],
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byKey(const Key('library_screen'))),
+      );
+      const key = PageCountKey(
+        width: 390,
+        height: 700,
+        fontSize: 18,
+        lineHeight: 1.5,
+        fontFamily: 'Literata',
+        paddingHorizontal: 24,
+        justify: true,
+        hyphenate: true,
+        chapterCount: 5,
+        chapterLengthsHash: 42,
+      );
+      container.read(pageCountQueueViewModelProvider.notifier).state = {
+        'counting': const PageCountTaskStatus(done: 2, total: 5, key: key),
+      };
+      await tester.pump();
+
+      expect(find.text('Страницы · 2 из 5'), findsOneWidget);
+      await tester.tap(find.text('Другая').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReaderScreen), findsOneWidget);
+    },
+  );
 }

@@ -494,6 +494,78 @@ abstract class AppLocalizations {
   /// **'Book not found'**
   String get readerBookNotFound;
 
+  /// No description provided for @readerBackToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to library'**
+  String get readerBackToLibrary;
+
+  /// No description provided for @readerPageOfApprox.
+  ///
+  /// In en, this message translates to:
+  /// **'~{index} of ~{count}'**
+  String readerPageOfApprox(int index, int count);
+
+  /// No description provided for @readerPageApprox.
+  ///
+  /// In en, this message translates to:
+  /// **'~{page}'**
+  String readerPageApprox(int page);
+
+  /// No description provided for @readerControlsStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter {index} of {count} · {percent}% read'**
+  String readerControlsStatus(int index, int count, int percent);
+
+  /// No description provided for @readerControlsStatusPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% read'**
+  String readerControlsStatusPercent(int percent);
+
+  /// No description provided for @readerToc.
+  ///
+  /// In en, this message translates to:
+  /// **'Contents'**
+  String get readerToc;
+
+  /// No description provided for @readerTocEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This book has no table of contents'**
+  String get readerTocEmpty;
+
+  /// No description provided for @readerTocClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close contents'**
+  String get readerTocClose;
+
+  /// No description provided for @readerTocExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand section'**
+  String get readerTocExpand;
+
+  /// No description provided for @readerTocCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse section'**
+  String get readerTocCollapse;
+
+  /// No description provided for @readerProgressSliderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to page'**
+  String get readerProgressSliderLabel;
+
+  /// No description provided for @pageCountProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Pages · {done} of {total}'**
+  String pageCountProgress(int done, int total);
+
   /// No description provided for @importSheetTitle.
   ///
   /// In en, this message translates to:
@@ -691,6 +763,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unknown'**
   String get bookLanguageUnknown;
+
+  /// No description provided for @notificationConverting.
+  ///
+  /// In en, this message translates to:
+  /// **'Converting…'**
+  String get notificationConverting;
+
+  /// No description provided for @notificationConvertingProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Converting · {done} of {total}'**
+  String notificationConvertingProgress(int done, int total);
+
+  /// No description provided for @notificationPageCountProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Counting pages · {done} of {total}'**
+  String notificationPageCountProgress(int done, int total);
+
+  /// No description provided for @notificationCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get notificationCancel;
+
+  /// No description provided for @notificationBookReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Book is ready'**
+  String get notificationBookReady;
+
+  /// No description provided for @notificationImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t add book'**
+  String get notificationImportFailed;
 }
 
 class _AppLocalizationsDelegate

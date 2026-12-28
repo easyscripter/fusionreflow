@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'import.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `converter_for`, `open_fd_guarded`, `run_job`, `source_from_fd`
+// These functions are ignored because they are not marked as `pub`: `converter_for`, `lower_current_thread_priority`, `open_fd_guarded`, `run_job`, `source_from_fd`
 
 /// Returns `true` only when built with the real closed PDF converter.
 bool pdfSupported() => RustLib.instance.api.crateApiImportPdfSupported();

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show Size;
 
 import 'package:flow_render/flow_render.dart';
@@ -5,23 +6,29 @@ import 'package:fusionreflow/config/flow_paginator_provider.dart';
 import 'package:fusionreflow/config/no_retry.dart';
 import 'package:fusionreflow/data/repositories/book_exceptions.dart';
 import 'package:fusionreflow/data/repositories/book_repository.dart';
+import 'package:fusionreflow/data/repositories/page_count_repository.dart';
+import 'package:fusionreflow/domain/models/page_count_key.dart';
 import 'package:fusionreflow/domain/models/reading_position.dart';
+import 'package:fusionreflow/ui/reader/page_count_key_factory.dart';
+import 'package:fusionreflow/ui/reader/view_models/page_count_queue_view_model.dart';
 import 'package:fusionreflow/ui/reader/view_models/reader_state.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'reader_view_model.g.dart';
 
 /// Reading of book [bookId]: opens it at the saved position, lays out the
-/// current chapter and its neighbours, turns pages and saves the place.
+/// current chapter and its neighbours, counts remaining chapters in the
+/// background, turns pages, jumps by section or global page, and saves the
+/// place.
 @Riverpod(retry: noRetry)
 class ReaderViewModel extends _$ReaderViewModel {
-  /// Bumped by every new layout request and on dispose; an older request
-  /// that finishes later is dropped.
+  /// Bumped by every new layout or jump request and on dispose; an older
+  /// request that finishes later is dropped.
   int _generation = 0;
   final Set<int> _inFlight = {};
 
-  /// Neighbour chapters whose layout failed, with the error to show when the
-  /// reader turns into them.
+  /// Neighbour or background chapters whose layout failed, with the error to
+  /// show when the reader turns into them.
   final Map<int, (Object, StackTrace)> _failed = {};
 
   @override
@@ -41,6 +48,7 @@ class ReaderViewModel extends _$ReaderViewModel {
         offset: saved.offset.clamp(0, lengths[chapter]),
       ),
       chapterLengths: lengths,
+      chapterPageCounts: List<int?>.filled(book.sections.length, null),
     );
   }
 
@@ -53,34 +61,79 @@ class ReaderViewModel extends _$ReaderViewModel {
     final token = ++_generation;
     _inFlight.clear();
     _failed.clear();
-    state = AsyncData(current.copyWith(viewport: size, style: style));
+    final key = pageCountKeyOf(size, style, current.chapterLengths);
+    final cachedCounts = await ref
+        .read(pageCountRepositoryProvider)
+        .read(bookId, key);
+    if (!_current(token)) return;
+    final cacheHit =
+        cachedCounts != null && cachedCounts.length == current.chapterCount;
+    final viewportChanged = current.viewport != size || current.style != style;
+    state = AsyncData(
+      current.copyWith(
+        viewport: size,
+        style: style,
+        // Drop stale pages from the previous orientation so a portrait page
+        // is never drawn clipped to the left half of a landscape screen.
+        pages: viewportChanged ? const {} : current.pages,
+        chapterPageCounts: cacheHit
+            ? cachedCounts
+            : List<int?>.filled(current.chapterCount, null),
+      ),
+    );
     try {
-      await _relayout(token, size, style);
+      await _relayout(token, size, style, key, cacheHit: cacheHit);
     } on Object catch (error, stack) {
       // The call is not awaited by the screen: show the error on it.
       if (_current(token)) state = AsyncError(error, stack);
     }
   }
 
-  Future<void> _relayout(int token, Size size, FlowStyle style) async {
-    while (true) {
-      final chapter = state.requireValue.chapterIndex;
-      final laidOut = await _layout(chapter, size, style);
-      if (!_current(token)) return;
-      final latest = state.requireValue;
-      if (latest.chapterIndex != chapter) continue; // the user turned a page
-      // Only the page index follows the new layout. The position stays the
-      // same: replacing it with the start of the new page would walk the
-      // book back with every turn of the phone.
-      state = AsyncData(
-        latest.copyWith(
-          pages: {chapter: laidOut},
-          pageIndex: pageIndexOf(laidOut, latest.position.offset),
-        ),
-      );
-      break;
+  Future<T> _withForegroundHold<T>(Future<T> Function() action) async {
+    final queue = ref.read(pageCountQueueViewModelProvider.notifier)
+      ..pauseForForeground();
+    try {
+      return await action();
+    } finally {
+      queue.resumeFromForeground();
     }
-    await _layoutNeighbours(token);
+  }
+
+  Future<void> _relayout(
+    int token,
+    Size size,
+    FlowStyle style,
+    PageCountKey key, {
+    required bool cacheHit,
+  }) async {
+    await _withForegroundHold(() async {
+      while (true) {
+        final chapter = state.requireValue.chapterIndex;
+        final laidOut = await _layout(chapter, size, style);
+        if (!_current(token)) return;
+        final latest = state.requireValue;
+        if (latest.chapterIndex != chapter) continue; // the user turned a page
+        // Only the page index follows the new layout. The position stays the
+        // same: replacing it with the start of the new page would walk the
+        // book back with every turn of the phone.
+        state = AsyncData(
+          latest.copyWith(
+            pages: {chapter: laidOut},
+            pageIndex: pageIndexOf(laidOut, latest.position.offset),
+            chapterPageCounts: _withPageCount(
+              latest.chapterPageCounts,
+              latest.chapterCount,
+              chapter,
+              laidOut.length,
+            ),
+          ),
+        );
+        break;
+      }
+      await _layoutNeighbours(token);
+    });
+    if (!_current(token) || cacheHit) return;
+    unawaited(_countRemainingChapters(token, size, style, key));
   }
 
   /// Turns the page by [delta] (only the sign counts); at the edges of the
@@ -121,6 +174,94 @@ class ReaderViewModel extends _$ReaderViewModel {
     await _layoutNeighbours(_generation);
   }
 
+  /// Jumps to the start of [sectionIndex] (clamped to valid chapters),
+  /// keeping already counted [ReaderState.chapterPageCounts].
+  Future<void> jumpToSection(int sectionIndex) async {
+    final current = state.value;
+    if (current == null) return;
+    final target = sectionIndex.clamp(0, current.chapterCount - 1);
+    await _jumpTo(target, 0);
+  }
+
+  /// Jumps to the 1-based [globalPage] (clamped to `1..totalPages`).
+  Future<void> jumpToGlobalPage(int globalPage) async {
+    final current = state.value;
+    if (current == null) return;
+    final (:chapter, :pageIndex) = current.pageMetrics.locate(globalPage);
+    if (chapter == current.chapterIndex) {
+      final currentPages = current.currentPages;
+      if (currentPages != null && currentPages.isNotEmpty) {
+        final clamped = pageIndex.clamp(0, currentPages.length - 1);
+        final shown = current.copyWith(
+          position: ReadingPosition(
+            chapter: chapter,
+            offset: currentPages[clamped].start,
+          ),
+          pageIndex: clamped,
+        );
+        state = AsyncData(shown);
+        await _save(shown);
+        return;
+      }
+    }
+    await _jumpTo(chapter, pageIndex);
+  }
+
+  Future<void> _jumpTo(int chapter, int desiredPageIndex) async {
+    final current = state.value;
+    final size = current?.viewport;
+    final style = current?.style;
+    if (current == null || size == null || style == null) return;
+    final token = ++_generation;
+    _inFlight.clear();
+    List<FlowPage> laidOut;
+    final cached = current.pages[chapter];
+    if (cached != null && !_failed.containsKey(chapter)) {
+      laidOut = cached;
+    } else {
+      try {
+        laidOut = await _withForegroundHold(
+          () => _layout(chapter, size, style),
+        );
+      } on Object catch (error, stack) {
+        if (_current(token)) state = AsyncError(error, stack);
+        return;
+      }
+      if (!_current(token)) return;
+      _failed.remove(chapter);
+    }
+    final latest = state.requireValue;
+    final clampedIndex = desiredPageIndex.clamp(0, laidOut.length - 1);
+    final keptPages = <int, List<FlowPage>>{
+      for (final e in latest.pages.entries)
+        if ((e.key - chapter).abs() <= 1) e.key: e.value,
+      chapter: laidOut,
+    };
+    final shown = latest.copyWith(
+      position: ReadingPosition(
+        chapter: chapter,
+        offset: laidOut[clampedIndex].start,
+      ),
+      pageIndex: clampedIndex,
+      pages: keptPages,
+      chapterPageCounts: _withPageCount(
+        latest.chapterPageCounts,
+        latest.chapterCount,
+        chapter,
+        laidOut.length,
+      ),
+    );
+    state = AsyncData(shown);
+    await _save(shown);
+    if (!_current(token)) return;
+    await _layoutNeighbours(token);
+    if (!_current(token)) return;
+    final afterNeighbours = state.requireValue;
+    if (afterNeighbours.isTotalExact) return;
+    final key = pageCountKeyOf(size, style, afterNeighbours.chapterLengths);
+    unawaited(_countRemainingChapters(token, size, style, key));
+  }
+
   Future<void> _save(ReaderState shown) async {
     try {
       await ref
@@ -137,8 +278,29 @@ class ReaderViewModel extends _$ReaderViewModel {
 
   bool _current(int token) => ref.mounted && token == _generation;
 
+  List<int?> _withPageCount(
+    List<int?> counts,
+    int chapterCount,
+    int chapter,
+    int pageCount,
+  ) {
+    final next = counts.length == chapterCount
+        ? List<int?>.from(counts)
+        : List<int?>.filled(chapterCount, null);
+    next[chapter] = pageCount;
+    return next;
+  }
+
   Future<List<FlowPage>> _layout(int chapter, Size size, FlowStyle style) => ref
       .read(flowPaginatorProvider)
+      .paginate(state.requireValue.book.sections[chapter], size, style);
+
+  Future<List<FlowPage>> _layoutBackground(
+    int chapter,
+    Size size,
+    FlowStyle style,
+  ) => ref
+      .read(backgroundFlowPaginatorProvider)
       .paginate(state.requireValue.book.sections[chapter], size, style);
 
   /// Lays out the chapters next to the current one that are not ready.
@@ -159,7 +321,9 @@ class ReaderViewModel extends _$ReaderViewModel {
       }
       List<FlowPage> laidOut;
       try {
-        laidOut = await _layout(chapter, size, style);
+        laidOut = await _withForegroundHold(
+          () => _layout(chapter, size, style),
+        );
       } on Object catch (error, stack) {
         // The page being read stays: the error is shown when the reader
         // turns into the broken chapter (an empty page stands for it).
@@ -180,8 +344,68 @@ class ReaderViewModel extends _$ReaderViewModel {
       final latest = state.requireValue;
       if ((latest.chapterIndex - chapter).abs() > 1) continue;
       state = AsyncData(
-        latest.copyWith(pages: {...latest.pages, chapter: laidOut}),
+        latest.copyWith(
+          pages: {...latest.pages, chapter: laidOut},
+          chapterPageCounts: _withPageCount(
+            latest.chapterPageCounts,
+            latest.chapterCount,
+            chapter,
+            laidOut.length,
+          ),
+        ),
       );
+    }
+  }
+
+  /// Counts exact pages for all remaining chapters without keeping distant
+  /// `FlowPage` lists in memory, and persists them to [PageCountRepository].
+  Future<void> _countRemainingChapters(
+    int token,
+    Size size,
+    FlowStyle style,
+    PageCountKey key,
+  ) async {
+    final chapterCount = state.requireValue.chapterCount;
+    final pending = <int, int>{};
+    final pause = ref.read(backgroundLayoutPauseProvider);
+
+    for (var i = 0; i < chapterCount; i++) {
+      if (!_current(token)) return;
+      final current = state.requireValue;
+      if (i < current.chapterPageCounts.length &&
+          current.chapterPageCounts[i] != null) {
+        continue;
+      }
+      await pause();
+      if (!_current(token)) return;
+      int pageCount;
+      try {
+        final laidOut = await _layoutBackground(i, size, style);
+        pageCount = laidOut.length;
+      } on Object catch (error, stack) {
+        if (!_current(token)) return;
+        _failed[i] = (error, stack);
+        pageCount = 1;
+      }
+      if (!_current(token)) return;
+      pending[i] = pageCount;
+    }
+
+    if (!_current(token)) return;
+    final latest = state.requireValue;
+    final next = latest.chapterPageCounts.length == latest.chapterCount
+        ? List<int?>.from(latest.chapterPageCounts)
+        : List<int?>.filled(latest.chapterCount, null);
+    for (final entry in pending.entries) {
+      if (entry.key < next.length) next[entry.key] = entry.value;
+    }
+    if (pending.isNotEmpty) {
+      state = AsyncData(latest.copyWith(chapterPageCounts: next));
+    }
+    if (next.every((c) => c != null && c >= 1)) {
+      await ref.read(pageCountRepositoryProvider).write(bookId, key, [
+        for (final c in next) c ?? 1,
+      ]);
     }
   }
 }

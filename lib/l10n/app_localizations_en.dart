@@ -246,6 +246,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerBookNotFound => 'Book not found';
 
   @override
+  String get readerBackToLibrary => 'Back to library';
+
+  @override
+  String readerPageOfApprox(int index, int count) {
+    return '~$index of ~$count';
+  }
+
+  @override
+  String readerPageApprox(int page) {
+    return '~$page';
+  }
+
+  @override
+  String readerControlsStatus(int index, int count, int percent) {
+    return 'Chapter $index of $count · $percent% read';
+  }
+
+  @override
+  String readerControlsStatusPercent(int percent) {
+    return '$percent% read';
+  }
+
+  @override
+  String get readerToc => 'Contents';
+
+  @override
+  String get readerTocEmpty => 'This book has no table of contents';
+
+  @override
+  String get readerTocClose => 'Close contents';
+
+  @override
+  String get readerTocExpand => 'Expand section';
+
+  @override
+  String get readerTocCollapse => 'Collapse section';
+
+  @override
+  String get readerProgressSliderLabel => 'Jump to page';
+
+  @override
+  String pageCountProgress(int done, int total) {
+    return 'Pages · $done of $total';
+  }
+
+  @override
   String get importSheetTitle => 'Add a book';
 
   @override
@@ -349,4 +395,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bookLanguageUnknown => 'Unknown';
+
+  @override
+  String get notificationConverting => 'Converting…';
+
+  @override
+  String notificationConvertingProgress(int done, int total) {
+    return 'Converting · $done of $total';
+  }
+
+  @override
+  String notificationPageCountProgress(int done, int total) {
+    return 'Counting pages · $done of $total';
+  }
+
+  @override
+  String get notificationCancel => 'Cancel';
+
+  @override
+  String get notificationBookReady => 'Book is ready';
+
+  @override
+  String get notificationImportFailed => 'Couldn\'t add book';
 }

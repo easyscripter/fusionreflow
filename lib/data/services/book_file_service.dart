@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 part 'book_file_service.g.dart';
 
 const _extension = '.cbor';
+const _pageCountExtension = '.json';
 const _tmpExtension = '.tmp';
 
 /// Stateless access to the directories with CBOR book files
@@ -21,6 +22,8 @@ class BookFileService {
   Future<Directory> _dir() => _subDir('books');
 
   Future<Directory> _coversDir() => _subDir('covers');
+
+  Future<Directory> _pageCountsDir() => _subDir('page_counts');
 
   Future<Directory> _subDir(String name) => _root().then(
     (root) =>
@@ -119,6 +122,38 @@ class BookFileService {
   /// Deletes leftover temp cover files (`*.tmp`).
   Future<void> deleteCoverTemp() async {
     await _deleteTempIn(await _coversDir());
+  }
+
+  /// Atomically writes serialized page count cache [bytes] for book [id].
+  Future<void> writePageCountsBytes(String id, Uint8List bytes) async {
+    await _writeAtomic(await _pageCountsDir(), id, _pageCountExtension, bytes);
+  }
+
+  /// Reads serialized page count cache bytes for book [id], or null if absent.
+  Future<Uint8List?> readPageCountsBytes(String id) async {
+    final file = _file(await _pageCountsDir(), id, _pageCountExtension);
+    try {
+      return await file.readAsBytes();
+    } on PathNotFoundException {
+      return null;
+    }
+  }
+
+  /// Deletes the page count cache for book [id]; a missing file is ignored.
+  Future<void> deletePageCounts(String id) async {
+    await _deleteFile(_file(await _pageCountsDir(), id, _pageCountExtension));
+  }
+
+  /// Ids of all cached page count files (`*.json`).
+  Future<List<String>> pageCountIds() async => [
+    for (final entity in await (await _pageCountsDir()).list().toList())
+      if (entity is File && entity.path.endsWith(_pageCountExtension))
+        _name(entity.path, _pageCountExtension),
+  ];
+
+  /// Deletes leftover temp page count cache files (`*.tmp`).
+  Future<void> deletePageCountTemp() async {
+    await _deleteTempIn(await _pageCountsDir());
   }
 
   String _name(String path, String ext) {

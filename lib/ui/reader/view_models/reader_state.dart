@@ -3,6 +3,7 @@ import 'dart:ui' show Size;
 import 'package:flow_render/flow_render.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:fusionreflow/domain/models/reading_position.dart';
+import 'package:fusionreflow/ui/reader/book_page_metrics.dart';
 
 part 'reader_state.freezed.dart';
 
@@ -18,6 +19,9 @@ abstract class ReaderState with _$ReaderState {
 
     /// Length of every chapter (sum of its blocks), for the progress.
     required List<int> chapterLengths,
+
+    /// Exact page count per chapter; null until laid out.
+    @Default([]) List<int?> chapterPageCounts,
 
     /// Laid out chapters (current ± 1) by chapter index.
     @Default({}) Map<int, List<FlowPage>> pages,
@@ -83,4 +87,20 @@ extension ReaderStateView on ReaderState {
 
   /// Percent for the footer: like the library's, but 100 on the last page.
   int get percent => isLastPageOfBook ? 100 : (progress * 100).floor();
+
+  BookPageMetrics get pageMetrics => BookPageMetrics(
+    chapterLengths: chapterLengths,
+    chapterPageCounts: chapterPageCounts,
+  );
+
+  int get globalPage => pageMetrics.globalPageOf(chapterIndex, pageIndex);
+
+  int get totalPages => pageMetrics.totalPages;
+
+  bool get isTotalExact => pageMetrics.isExact;
+
+  int? sectionExactStartPage(int sectionIndex) =>
+      pageMetrics.exactChapterStartPage(sectionIndex);
+
+  List<double> get sliderChapterTicks => pageMetrics.chapterTicks(book.toc);
 }

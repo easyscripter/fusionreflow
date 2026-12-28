@@ -15,6 +15,7 @@ abstract final class AppIcons {
   static const delete = 'assets/icons/delete.svg';
   static const chevronLeft = 'assets/icons/chevron_left.svg';
   static const close = 'assets/icons/close.svg';
+  static const toc = 'assets/icons/toc.svg';
 
   /// Иллюстрация пустой библиотеки (viewBox 128×112, не квадратная).
   static const libraryEmpty = 'assets/icons/library_empty.svg';
@@ -32,6 +33,7 @@ abstract final class AppIcons {
     delete,
     chevronLeft,
     close,
+    toc,
     libraryEmpty,
   ];
 }

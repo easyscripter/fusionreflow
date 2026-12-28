@@ -15,8 +15,13 @@ import 'package:fusionreflow/routing/app_routes.dart';
 import 'package:fusionreflow/ui/core/theme/reader_palette.dart';
 import 'package:fusionreflow/ui/reader/view_models/reader_state.dart';
 import 'package:fusionreflow/ui/reader/view_models/reader_view_model.dart';
+import 'package:fusionreflow/ui/reader/widgets/reader_bottom_bar.dart';
 import 'package:fusionreflow/ui/reader/widgets/reader_page_turner.dart';
 import 'package:fusionreflow/ui/reader/widgets/reader_screen.dart';
+import 'package:fusionreflow/ui/reader/widgets/reader_toc_screen.dart';
+import 'package:fusionreflow/ui/reader/widgets/reader_toc_side_panel.dart';
+import 'package:fusionreflow/ui/reader/widgets/reader_top_bar.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../helpers/book_entry.dart';
 import '../../../helpers/fake_book_repository.dart';
@@ -81,6 +86,9 @@ void main() {
     await tester.tapAt(Offset(size.width * 0.5, 400));
     await tester.pumpAndSettle();
     expect(_pageLabel(tester), startsWith('2 из '));
+    // Close controls overlay before turning back via the left tap zone.
+    await tester.tapAt(Offset(size.width * 0.5, 400));
+    await tester.pumpAndSettle();
 
     await tester.tapAt(Offset(size.width * 0.1, 400));
     await tester.pumpAndSettle();
@@ -364,5 +372,227 @@ void main() {
     await _open(tester, _repo());
 
     expect(tester.getCenter(_footerPage()).dx, closeTo(195, 0.5));
+  });
+
+  FlowBook bookWithToc() => FlowBook(
+    'Книга с оглавлением',
+    [
+      FlowSection([for (var i = 0; i < 6; i++) para(40)], title: 'Глава 1'),
+      FlowSection([for (var i = 0; i < 6; i++) para(40)], title: 'Глава 2'),
+      FlowSection([for (var i = 0; i < 6; i++) para(40)], title: 'Глава 3'),
+    ],
+    toc: const [
+      FlowTocEntry(title: 'Глава 1', level: 1, sectionIndex: 0),
+      FlowTocEntry(title: 'Глава 2', level: 1, sectionIndex: 1),
+      FlowTocEntry(title: 'Глава 3', level: 1, sectionIndex: 2),
+    ],
+  );
+
+  testWidgets('center_tap_toggles_controls_and_system_ui', (tester) async {
+    final modes = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'SystemChrome.setEnabledSystemUIMode') {
+          modes.add(call.arguments as String);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    await _open(tester, _repo());
+    expect(find.byType(ReaderTopBar), findsNothing);
+    expect(find.byType(ReaderBottomBar), findsNothing);
+    expect(modes, ['SystemUiMode.immersiveSticky']);
+
+    final before = _pageLabel(tester);
+    await tester.tapAt(const Offset(195, 400));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReaderTopBar), findsOneWidget);
+    expect(find.byType(ReaderBottomBar), findsOneWidget);
+    expect(modes.last, 'SystemUiMode.edgeToEdge');
+    expect(_pageLabel(tester), before);
+
+    await tester.tapAt(const Offset(195, 400));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReaderTopBar), findsNothing);
+    expect(find.byType(ReaderBottomBar), findsNothing);
+    expect(modes.last, 'SystemUiMode.immersiveSticky');
+    expect(_pageLabel(tester), before);
+  });
+
+  testWidgets('edge_tap_closes_controls_instead_of_turning_page', (
+    tester,
+  ) async {
+    await _open(tester, _repo());
+    final before = _pageLabel(tester);
+
+    await tester.tapAt(const Offset(195, 400));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderTopBar), findsOneWidget);
+
+    await tester.tapAt(const Offset(360, 400));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReaderTopBar), findsNothing);
+    expect(_pageLabel(tester), before);
+  });
+
+  testWidgets('edge_drag_does_not_turn_page', (tester) async {
+    await _open(tester, _repo());
+    final before = _pageLabel(tester);
+
+    // Drag starting inside the 20 dp left edge zone is ignored.
+    final edgeGesture = await tester.startGesture(const Offset(8, 400));
+    await edgeGesture.moveBy(const Offset(200, 0));
+    await edgeGesture.up();
+    await tester.pumpAndSettle();
+    expect(_pageLabel(tester), before);
+
+    final rightEdge = await tester.startGesture(const Offset(382, 400));
+    await rightEdge.moveBy(const Offset(-200, 0));
+    await rightEdge.up();
+    await tester.pumpAndSettle();
+    expect(_pageLabel(tester), before);
+
+    // Drag starting from center turns the page.
+    final centerGesture = await tester.startGesture(const Offset(195, 400));
+    await centerGesture.moveBy(const Offset(-40, 0));
+    await tester.pump();
+    await centerGesture.moveBy(const Offset(-100, 0));
+    await tester.pump();
+    await centerGesture.up();
+    await tester.pumpAndSettle();
+    expect(_pageLabel(tester), isNot(before));
+  });
+
+  testWidgets('slider_previews_on_drag_and_jumps_on_release', (tester) async {
+    final repo = FakeBookRepository([bookEntry(id: _id)])
+      ..opened[_id] = bookWithToc();
+    await _open(tester, repo);
+
+    await tester.tapAt(const Offset(195, 400));
+    await tester.pumpAndSettle();
+    final savedBefore = repo.saved.length;
+
+    final slider = find.byType(Slider);
+    final box = tester.getRect(slider);
+    final gesture = await tester.startGesture(box.centerLeft);
+    await gesture.moveTo(box.centerRight);
+    await tester.pump();
+
+    expect(repo.saved, hasLength(savedBefore));
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(repo.saved.length, greaterThan(savedBefore));
+  });
+
+  testWidgets('toc_opens_fullscreen_on_phone_and_jumps_to_chapter', (
+    tester,
+  ) async {
+    final repo = FakeBookRepository([bookEntry(id: _id)])
+      ..opened[_id] = bookWithToc();
+    await _open(tester, repo);
+
+    await tester.tapAt(const Offset(195, 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Оглавление'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReaderTocScreen), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ReaderTocScreen),
+        matching: find.text('Глава 3'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReaderTocScreen), findsNothing);
+    expect(find.byType(ReaderTopBar), findsNothing);
+    expect(find.text('Глава 3 из 3'), findsOneWidget);
+  });
+
+  testWidgets('toc_opens_side_panel_on_wide_tablet_without_relayout', (
+    tester,
+  ) async {
+    final repo = FakeBookRepository([bookEntry(id: _id)])
+      ..opened[_id] = bookWithToc();
+    await _open(tester, repo, size: const Size(1180, 820));
+    final model = readerViewModelProvider(_id);
+    final viewportBefore = _container(tester).read(model).requireValue.viewport;
+
+    await tester.tapAt(const Offset(590, 410));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Оглавление'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReaderTocSidePanel), findsOneWidget);
+    expect(tester.getSize(find.byType(ReaderTocSidePanel)).width, 1180);
+    expect(
+      _container(tester).read(model).requireValue.viewport,
+      viewportBefore,
+    );
+  });
+
+  testWidgets('toc_empty_state_shown_when_no_toc', (tester) async {
+    await _open(tester, _repo());
+    await tester.tapAt(const Offset(195, 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Оглавление'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('В этой книге нет оглавления'), findsOneWidget);
+  });
+
+  testWidgets('back_button_closes_toc_then_controls_then_pops', (tester) async {
+    final repo = _repo();
+    await pumpApp(tester, books: repo);
+    final libraryElement = tester.element(
+      find.byKey(const Key('library_screen')),
+    );
+    unawaited(GoRouter.of(libraryElement).push(AppRoutes.readerOf(_id)));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderScreen), findsOneWidget);
+
+    await tester.tapAt(const Offset(195, 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Оглавление'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderTocScreen), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderTocScreen), findsNothing);
+    expect(find.byType(ReaderTopBar), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderTopBar), findsNothing);
+    expect(find.byType(ReaderScreen), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderScreen), findsNothing);
+  });
+
+  testWidgets('top_bar_back_exits_reader_directly', (tester) async {
+    await _open(tester, _repo());
+
+    await tester.tapAt(const Offset(195, 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Назад в библиотеку'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReaderScreen), findsNothing);
   });
 }

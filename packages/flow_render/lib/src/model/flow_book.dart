@@ -1,4 +1,5 @@
 import 'package:flow_render/src/model/flow_block.dart';
+import 'package:flow_render/src/model/flow_toc_entry.dart';
 import 'package:flutter/foundation.dart';
 
 /// A chapter: [blocks] with an optional [title].
@@ -30,17 +31,20 @@ class FlowSection {
 /// A book split into [sections] (never empty).
 @immutable
 class FlowBook {
-  const new(this.title, this.sections);
+  const new(this.title, this.sections, {this.toc = const []});
 
   final String title;
   final List<FlowSection> sections;
+  final List<FlowTocEntry> toc;
 
   @override
   bool operator ==(Object other) =>
       other is FlowBook &&
       title == other.title &&
-      listEquals(sections, other.sections);
+      listEquals(sections, other.sections) &&
+      listEquals(toc, other.toc);
 
   @override
-  int get hashCode => Object.hash(title, Object.hashAll(sections));
+  int get hashCode =>
+      Object.hash(title, Object.hashAll(sections), Object.hashAll(toc));
 }

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fusionreflow/l10n/app_localizations.dart';
-import 'package:fusionreflow/routing/app_routes.dart';
 import 'package:fusionreflow/ui/import/view_models/import_state.dart';
 import 'package:fusionreflow/ui/import/view_models/import_view_model.dart';
 import 'package:fusionreflow/ui/import/widgets/import_message_dialog.dart';
@@ -11,7 +10,8 @@ import 'package:fusionreflow/ui/library/widgets/library_content.dart';
 import 'package:fusionreflow/ui/library/widgets/library_empty_view.dart';
 import 'package:fusionreflow/ui/library/widgets/library_error_view.dart';
 import 'package:fusionreflow/ui/library/widgets/library_header.dart';
-import 'package:go_router/go_router.dart';
+import 'package:fusionreflow/ui/reader/reader_layout_snapshot.dart';
+import 'package:fusionreflow/ui/reader/reader_page_metrics.dart';
 
 /// Раздел «Библиотека»: книги, «Продолжить чтение», сортировка, импорт.
 class LibraryScreen extends ConsumerWidget {
@@ -20,12 +20,20 @@ class LibraryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final snapshot = readerLayoutSnapshotOf(
+      MediaQuery.of(context),
+      Theme.of(context).brightness,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted) {
+        ref
+            .read(readerLayoutSnapshotProvider.notifier)
+            .update(snapshot.viewport, snapshot.style);
+      }
+    });
     ref.listen(importViewModelProvider, (_, next) {
       final vm = ref.read(importViewModelProvider.notifier);
       switch (next) {
-        case ImportAdded(:final bookId):
-          context.push<void>(AppRoutes.readerOf(bookId)).ignore();
-          vm.acknowledge();
         case final ImportFailedState failed:
           // Закрытие жестом или по фону — то же, что «Закрыть».
           showDialog<void>(
@@ -41,7 +49,7 @@ class LibraryScreen extends ConsumerWidget {
               ),
             );
           vm.dismiss();
-        case ImportIdle() || ImportRunning():
+        case ImportIdle() || ImportRunning() || ImportAdded():
       }
     });
     final library = ref.watch(libraryViewModelProvider);
