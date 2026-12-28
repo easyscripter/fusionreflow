@@ -1,11 +1,9 @@
-import 'package:flow_render/flow_render.dart';
 import 'package:flutter/material.dart';
 import 'package:fusionreflow/l10n/app_localizations.dart';
 import 'package:fusionreflow/ui/core/theme/app_dimens.dart';
 import 'package:fusionreflow/ui/core/theme/app_icons.dart';
-import 'package:fusionreflow/ui/core/theme/reader_palette.dart';
 import 'package:fusionreflow/ui/core/widgets/app_icon.dart';
-import 'package:fusionreflow/ui/reader/widgets/reader_toc_list.dart';
+import 'package:fusionreflow/ui/reader/widgets/reader_toc_body.dart';
 
 /// Width of the side TOC panel on wide screens (`>= 840 dp`).
 const double readerTocSidePanelWidth = 320;
@@ -13,33 +11,15 @@ const double readerTocSidePanelWidth = 320;
 /// Side table of contents overlay for wide screens (`>= 840 dp`). Placed over
 /// the page so the text does not relayout when opened.
 class ReaderTocSidePanel extends StatelessWidget {
-  const new({
-    required this.bookTitle,
-    required this.entries,
-    required this.currentSection,
-    required this.exactStartPage,
-    required this.palette,
-    required this.topInset,
-    required this.bottomInset,
-    required this.onClose,
-    required this.onSelectSection,
-    super.key,
-  });
+  const new({required this.data, super.key});
 
-  final String bookTitle;
-  final List<FlowTocEntry> entries;
-  final int currentSection;
-  final int? Function(int sectionIndex) exactStartPage;
-  final ReaderPalette palette;
-  final double topInset;
-  final double bottomInset;
-  final VoidCallback onClose;
-  final ValueChanged<int> onSelectSection;
+  final ReaderTocOverlayData data;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final title = bookTitle.trim().isEmpty ? l10n.libraryUntitled : bookTitle;
+    final palette = data.palette;
+    final title = data.displayTitle(l10n);
     return Row(
       children: [
         SizedBox(
@@ -59,7 +39,10 @@ class ReaderTocSidePanel extends StatelessWidget {
             child: Material(
               color: Colors.transparent,
               child: Padding(
-                padding: EdgeInsets.only(top: topInset, bottom: bottomInset),
+                padding: EdgeInsets.only(
+                  top: data.topInset,
+                  bottom: data.bottomInset,
+                ),
                 child: Column(
                   children: [
                     Padding(
@@ -99,7 +82,7 @@ class ReaderTocSidePanel extends StatelessWidget {
                             ),
                           ),
                           IconButton(
-                            onPressed: onClose,
+                            onPressed: data.onClose,
                             tooltip: l10n.readerTocClose,
                             constraints: const BoxConstraints(
                               minWidth: AppSizes.touchTarget,
@@ -113,16 +96,7 @@ class ReaderTocSidePanel extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Divider(height: 1, color: palette.outlineVariant),
-                    Expanded(
-                      child: ReaderTocList(
-                        entries: entries,
-                        currentSection: currentSection,
-                        exactStartPage: exactStartPage,
-                        palette: palette,
-                        onSelectSection: onSelectSection,
-                      ),
-                    ),
+                    ReaderTocBody(data: data),
                   ],
                 ),
               ),
@@ -132,7 +106,7 @@ class ReaderTocSidePanel extends StatelessWidget {
         Expanded(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: onClose,
+            onTap: data.onClose,
             child: const ColoredBox(color: Color(0x40000000)),
           ),
         ),

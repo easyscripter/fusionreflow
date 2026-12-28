@@ -19,6 +19,7 @@ import 'package:fusionreflow/ui/reader/widgets/reader_header.dart';
 import 'package:fusionreflow/ui/reader/widgets/reader_loading_view.dart';
 import 'package:fusionreflow/ui/reader/widgets/reader_message_view.dart';
 import 'package:fusionreflow/ui/reader/widgets/reader_page_turner.dart';
+import 'package:fusionreflow/ui/reader/widgets/reader_toc_body.dart';
 import 'package:fusionreflow/ui/reader/widgets/reader_toc_screen.dart';
 import 'package:fusionreflow/ui/reader/widgets/reader_toc_side_panel.dart';
 import 'package:fusionreflow/ui/reader/widgets/reader_top_bar.dart';
@@ -278,23 +279,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
               ),
             ],
             if (_tocOpen)
-              if (isWide)
-                Positioned.fill(
-                  child: ReaderTocSidePanel(
-                    bookTitle: state.book.title,
-                    entries: state.book.toc,
-                    currentSection: state.chapterIndex,
-                    exactStartPage: state.sectionExactStartPage,
-                    palette: palette,
-                    topInset: topInset,
-                    bottomInset: bottomInset,
-                    onClose: () => _setTocOpen(open: false),
-                    onSelectSection: _selectSection,
-                  ),
-                )
-              else
-                Positioned.fill(
-                  child: ReaderTocScreen(
+              Positioned.fill(
+                child: _buildTocOverlay(
+                  isWide: isWide,
+                  data: ReaderTocOverlayData(
                     bookTitle: state.book.title,
                     entries: state.book.toc,
                     currentSection: state.chapterIndex,
@@ -306,9 +294,15 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                     onSelectSection: _selectSection,
                   ),
                 ),
+              ),
           ],
         );
       },
     );
   }
+
+  Widget _buildTocOverlay({
+    required bool isWide,
+    required ReaderTocOverlayData data,
+  }) => isWide ? ReaderTocSidePanel(data: data) : ReaderTocScreen(data: data);
 }
