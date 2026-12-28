@@ -395,4 +395,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bookLanguageUnknown => 'Unknown';
+
+  @override
+  String get notificationConverting => 'Converting…';
+
+  @override
+  String notificationConvertingProgress(int done, int total) {
+    return 'Converting · $done of $total';
+  }
+
+  @override
+  String notificationPageCountProgress(int done, int total) {
+    return 'Counting pages · $done of $total';
+  }
+
+  @override
+  String get notificationCancel => 'Cancel';
+
+  @override
+  String get notificationBookReady => 'Book is ready';
+
+  @override
+  String get notificationImportFailed => 'Couldn\'t add book';
 }

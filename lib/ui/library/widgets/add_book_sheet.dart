@@ -8,6 +8,8 @@ import 'package:fusionreflow/ui/core/theme/app_dimens.dart';
 import 'package:fusionreflow/ui/core/theme/app_icons.dart';
 import 'package:fusionreflow/ui/core/widgets/app_icon.dart';
 import 'package:fusionreflow/ui/import/view_models/import_view_model.dart';
+import 'package:fusionreflow/ui/reader/reader_layout_snapshot.dart';
+import 'package:fusionreflow/ui/reader/reader_page_metrics.dart';
 
 /// Лист «Добавить книгу»: пока один пункт — выбор файла (папка — позже).
 class AddBookSheet extends ConsumerWidget {
@@ -57,6 +59,13 @@ class AddBookSheet extends ConsumerWidget {
               child: InkWell(
                 key: const Key('pick_file'),
                 onTap: () {
+                  final snapshot = readerLayoutSnapshotOf(
+                    MediaQuery.of(context),
+                    theme.brightness,
+                  );
+                  ref
+                      .read(readerLayoutSnapshotProvider.notifier)
+                      .update(snapshot.viewport, snapshot.style);
                   Navigator.of(context).pop();
                   unawaited(
                     ref.read(importViewModelProvider.notifier).pickAndImport(),

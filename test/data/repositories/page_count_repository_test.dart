@@ -42,7 +42,18 @@ void main() {
   test('returns_null_when_missing_or_key_differs', () async {
     expect(await repo.read('missing', key), isNull);
     await repo.write('b1', key, const [3, 5, 2]);
-    final other = key.copyWith(fontSize: 20);
+    const other = PageCountKey(
+      width: 390,
+      height: 714,
+      fontSize: 20,
+      lineHeight: 1.55,
+      fontFamily: 'Literata',
+      paddingHorizontal: 48,
+      justify: true,
+      hyphenate: true,
+      chapterCount: 3,
+      chapterLengthsHash: 123456,
+    );
     expect(await repo.read('b1', other), isNull);
   });
 
@@ -65,11 +76,29 @@ void main() {
   });
 
   test('keeps_both_portrait_and_landscape_keys_for_same_book', () async {
-    final landscapeKey = key.copyWith(width: 844, height: 260, fontSize: 21);
+    const landscapeKey = PageCountKey(
+      width: 844,
+      height: 260,
+      fontSize: 21,
+      lineHeight: 1.55,
+      fontFamily: 'Literata',
+      paddingHorizontal: 48,
+      justify: true,
+      hyphenate: true,
+      chapterCount: 3,
+      chapterLengthsHash: 123456,
+    );
     await repo.write('b1', key, const [3, 5, 2]);
     await repo.write('b1', landscapeKey, const [2, 3, 1]);
 
     expect(await repo.read('b1', key), const [3, 5, 2]);
     expect(await repo.read('b1', landscapeKey), const [2, 3, 1]);
+  });
+
+  test('page_count_key_equality_hash_and_try_from_json', () {
+    final copy = PageCountKey.tryFromJson(key.toJson());
+    expect(copy, key);
+    expect(copy.hashCode, key.hashCode);
+    expect(PageCountKey.tryFromJson(const {'width': 'bad'}), isNull);
   });
 }

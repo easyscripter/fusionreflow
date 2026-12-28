@@ -25,7 +25,7 @@
   - внутри длинного промежутка `[start, nextStart)` приоритетно режем по внутренним заголовкам (`level <= 3`, H2/H3) в окне `(cursor, cursor + _chunkBlocks]`; если подходящего заголовка нет — режем ровно на `cursor + _chunkBlocks`;
   - продолжение разрезанной главы получает `title: null` (первая секция главы сохраняет заголовок и попадает в оглавление); `chunk` остаётся `true` только если во всей книге не было ни TOC, ни H1–H2 (существующая семантика UI не меняется).
 - **`flow_paginator_provider.dart`:**
-  - оставить `_sliceMs = 8` (малый слайс уже проверялся и не дал эффекта);
+  - уменьшить `_sliceMs` с `8` до `4` мс (под бюджет кадра Pixel 7 120 Гц, обновлено 2026-12-28 по результатам QA на устройстве);
   - вынести общий `frameAwareYield` (`binding.hasScheduledFrame || binding.schedulerPhase != SchedulerPhase.idle ? binding.endOfFrame : yieldToEventLoop()`);
   - перевести **foreground** `flowPaginatorProvider` на `FlowPaginator(pause: _yieldForFrame)`, чтобы Flutter гарантированно отрисовывал кадры спиннера между слайсами при открытии книги;
   - добавить **`backgroundFlowPaginatorProvider`** (`FlowPaginator(pause: backgroundLayoutPause)`), чтобы фоновая вёрстка уступала кадрам **внутри** каждой секции, а не только между ними.
@@ -37,8 +37,7 @@
   - в `_relayout` / `_jumpTo` (пока верстается текущая глава) сигнализировать очереди `pageCountQueueViewModelProvider` о приоритетной foreground-работе (в `try / finally`, без утечек блокировки при отмене или ошибке).
 
 ### Не в задаче
-- Изменение `_sliceMs` в `packages/flow_render/lib/src/layout/flow_paginator.dart`.
-- Изменение схемы БД (Drift), формата блоков, Rust-кода или моста `flutter_rust_bridge`.
+- Изменение схемы БД (Drift), формата блоков, Rust-кода или моста `flutter_rust_bridge` *(в последующей задаче QA на Pixel 7 в `rust/bridge/src/api/import.rs` дополнительно понижен приоритет потока импорта до `THREAD_PRIORITY_BACKGROUND`)*.
 - Новые зависимости.
 - Миграция старых `ReadingPosition` (кэш `page_counts` инвалидируется сам через `chapterCount` и `chapterLengthsHash`).
 

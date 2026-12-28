@@ -763,6 +763,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unknown'**
   String get bookLanguageUnknown;
+
+  /// No description provided for @notificationConverting.
+  ///
+  /// In en, this message translates to:
+  /// **'Converting…'**
+  String get notificationConverting;
+
+  /// No description provided for @notificationConvertingProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Converting · {done} of {total}'**
+  String notificationConvertingProgress(int done, int total);
+
+  /// No description provided for @notificationPageCountProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Counting pages · {done} of {total}'**
+  String notificationPageCountProgress(int done, int total);
+
+  /// No description provided for @notificationCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get notificationCancel;
+
+  /// No description provided for @notificationBookReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Book is ready'**
+  String get notificationBookReady;
+
+  /// No description provided for @notificationImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t add book'**
+  String get notificationImportFailed;
 }
 
 class _AppLocalizationsDelegate

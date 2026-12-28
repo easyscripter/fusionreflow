@@ -340,5 +340,31 @@
   "bookLanguageUnknown": "Unknown",
   "@bookLanguageUnknown": {
     "description": "Book actions and details screen text."
-  }
+  },
+  "notificationConverting": "Converting…",
+  "notificationConvertingProgress": "Converting · {done} of {total}",
+  "@notificationConvertingProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationPageCountProgress": "Counting pages · {done} of {total}",
+  "@notificationPageCountProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationCancel": "Cancel",
+  "notificationBookReady": "Book is ready",
+  "notificationImportFailed": "Couldn't add book"
 }

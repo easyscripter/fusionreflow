@@ -110,5 +110,11 @@
   "bookDetailSize": "Размер файла",
   "bookDetailLanguage": "Язык",
   "bookDetailAdded": "Добавлена",
-  "bookLanguageUnknown": "Не определён"
+  "bookLanguageUnknown": "Не определён",
+  "notificationConverting": "Конвертация…",
+  "notificationConvertingProgress": "Конвертация · {done} из {total}",
+  "notificationPageCountProgress": "Подсчёт страниц · {done} из {total}",
+  "notificationCancel": "Отменить",
+  "notificationBookReady": "Книга готова",
+  "notificationImportFailed": "Не удалось добавить книгу"
 }

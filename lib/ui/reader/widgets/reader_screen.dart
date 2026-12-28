@@ -9,6 +9,7 @@ import 'package:fusionreflow/data/repositories/book_exceptions.dart';
 import 'package:fusionreflow/l10n/app_localizations.dart';
 import 'package:fusionreflow/routing/app_routes.dart';
 import 'package:fusionreflow/ui/core/theme/reader_palette.dart';
+import 'package:fusionreflow/ui/reader/reader_layout_snapshot.dart';
 import 'package:fusionreflow/ui/reader/reader_page_metrics.dart';
 import 'package:fusionreflow/ui/reader/view_models/reader_state.dart';
 import 'package:fusionreflow/ui/reader/view_models/reader_view_model.dart';
@@ -109,7 +110,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     _requestedStyle = style;
     final model = readerViewModelProvider(widget.bookId);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(ref.read(model.notifier).setViewport(size, style));
+      if (!mounted) return;
+      ref.read(readerLayoutSnapshotProvider.notifier).update(size, style);
+      unawaited(ref.read(model.notifier).setViewport(size, style));
     });
   }
 

@@ -397,4 +397,26 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get bookLanguageUnknown => 'Не определён';
+
+  @override
+  String get notificationConverting => 'Конвертация…';
+
+  @override
+  String notificationConvertingProgress(int done, int total) {
+    return 'Конвертация · $done из $total';
+  }
+
+  @override
+  String notificationPageCountProgress(int done, int total) {
+    return 'Подсчёт страниц · $done из $total';
+  }
+
+  @override
+  String get notificationCancel => 'Отменить';
+
+  @override
+  String get notificationBookReady => 'Книга готова';
+
+  @override
+  String get notificationImportFailed => 'Не удалось добавить книгу';
 }

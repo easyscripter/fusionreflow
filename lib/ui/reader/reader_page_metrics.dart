@@ -4,7 +4,21 @@ import 'dart:ui' show DisplayFeatureType;
 import 'package:flow_render/flow_render.dart';
 import 'package:flutter/widgets.dart';
 import 'package:fusionreflow/ui/core/theme/reader_palette.dart';
+import 'package:fusionreflow/ui/reader/reader_layout_snapshot.dart';
 import 'package:fusionreflow/utils/window_size_class.dart';
+
+/// Builds a [ReaderLayoutSnapshot] for the given [media] and [brightness].
+ReaderLayoutSnapshot readerLayoutSnapshotOf(
+  MediaQueryData media,
+  Brightness brightness,
+) {
+  final viewport = readerViewportOf(media.size, readerTopInsetOf(media));
+  final palette = brightness == Brightness.dark
+      ? ReaderPalette.dark
+      : ReaderPalette.light;
+  final style = ReaderPageMetrics.of(media.size.width).style(palette);
+  return ReaderLayoutSnapshot(viewport: viewport, style: style);
+}
 
 /// Top inset (status bar / top display cutout) used by the reader header.
 double readerTopInsetOf(MediaQueryData media) {

@@ -34,6 +34,7 @@ class ReaderTocList extends StatefulWidget {
 
 class _ReaderTocListState extends State<ReaderTocList> {
   final ScrollController _controller = ScrollController();
+  // Initialized immediately in initState via _rebuildTree.
   late List<TocNode> _nodes;
   late Set<int> _expanded;
   late bool _hasAnyParent;

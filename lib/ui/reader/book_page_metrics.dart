@@ -21,7 +21,9 @@ class BookPageMetrics {
   final List<int?> chapterPageCounts;
 
   /// True when every chapter has an exact page count.
-  bool get isExact => chapterPageCounts.every((c) => c != null);
+  bool get isExact =>
+      chapterPageCounts.length >= chapterLengths.length &&
+      chapterPageCounts.take(chapterLengths.length).every((c) => c != null);
 
   double get _charsPerPage {
     var laidOutChars = 0;
@@ -37,32 +39,36 @@ class BookPageMetrics {
     return laidOutPages > 0 ? laidOutChars / laidOutPages : defaultCharsPerPage;
   }
 
-  /// Exact page count of [chapter], or length-based estimate (`>= 1`).
-  int pagesOf(int chapter) {
+  int _pagesOfWith(int chapter, double charsPerPage) {
     if (chapter < 0 || chapter >= chapterLengths.length) return 1;
     if (chapter < chapterPageCounts.length) {
       final exact = chapterPageCounts[chapter];
       if (exact != null) return math.max(1, exact);
     }
-    return math.max(1, (chapterLengths[chapter] / _charsPerPage).round());
+    return math.max(1, (chapterLengths[chapter] / charsPerPage).round());
   }
+
+  /// Exact page count of [chapter], or length-based estimate (`>= 1`).
+  int pagesOf(int chapter) => _pagesOfWith(chapter, _charsPerPage);
 
   /// Total pages across the whole book (`>= 1`).
   int get totalPages {
     if (chapterLengths.isEmpty) return 1;
+    final cpp = _charsPerPage;
     var total = 0;
     for (var i = 0; i < chapterLengths.length; i++) {
-      total += pagesOf(i);
+      total += _pagesOfWith(i, cpp);
     }
     return math.max(1, total);
   }
 
   /// 1-based global page number of the first page of [chapter].
   int chapterStartPage(int chapter) {
+    final cpp = _charsPerPage;
     var start = 1;
     final end = chapter.clamp(0, chapterLengths.length);
     for (var i = 0; i < end; i++) {
-      start += pagesOf(i);
+      start += _pagesOfWith(i, cpp);
     }
     return start;
   }
@@ -91,16 +97,17 @@ class BookPageMetrics {
   /// `(chapter, pageIndex)` where `pageIndex` is 0-based within `chapter`.
   ({int chapter, int pageIndex}) locate(int globalPage) {
     if (chapterLengths.isEmpty) return (chapter: 0, pageIndex: 0);
+    final cpp = _charsPerPage;
     var remaining = globalPage.clamp(1, totalPages) - 1;
     for (var i = 0; i < chapterLengths.length; i++) {
-      final pages = pagesOf(i);
+      final pages = _pagesOfWith(i, cpp);
       if (remaining < pages) {
         return (chapter: i, pageIndex: remaining);
       }
       remaining -= pages;
     }
     final last = chapterLengths.length - 1;
-    return (chapter: last, pageIndex: math.max(0, pagesOf(last) - 1));
+    return (chapter: last, pageIndex: math.max(0, _pagesOfWith(last, cpp) - 1));
   }
 
   /// Normalized positions in `0..1` of chapter start ticks for the slider.
@@ -108,13 +115,19 @@ class BookPageMetrics {
   /// (falling back to all sections if no `level == 1` exists and
   /// `sections <= 30`). Excludes `0.0` and `1.0` (edges of the track).
   List<double> chapterTicks(List<FlowTocEntry> toc) {
-    final total = totalPages;
+    if (toc.isEmpty || chapterLengths.isEmpty) return const [];
+    final cpp = _charsPerPage;
+    // Build prefix sums once so computing all tick positions is O(N).
+    final starts = List<int>.filled(chapterLengths.length, 1);
+    var total = 0;
+    for (var i = 0; i < chapterLengths.length; i++) {
+      starts[i] = total + 1;
+      total += _pagesOfWith(i, cpp);
+    }
     if (total <= 1) return const [];
     final maxStep = total - 1;
     Iterable<int> sections;
-    if (toc.isEmpty) {
-      return const [];
-    } else if (toc.length > _maxDetailedTicks) {
+    if (toc.length > _maxDetailedTicks) {
       final topLevel = toc
           .where((e) => e.level == 1)
           .map((e) => e.sectionIndex);
@@ -133,8 +146,7 @@ class BookPageMetrics {
     for (final section in sections) {
       if (section < 0 || section >= chapterLengths.length) continue;
       if (!seen.add(section)) continue;
-      final start = chapterStartPage(section);
-      final normalized = (start - 1) / maxStep;
+      final normalized = (starts[section] - 1) / maxStep;
       if (normalized > 0 && normalized < 1) {
         ticks.add(normalized);
       }

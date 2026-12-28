@@ -71,6 +71,24 @@ pub fn pdf_supported() -> bool {
     cfg!(all(feature = "pdf", pdf_real))
 }
 
+/// Lowers the calling thread's scheduling priority on Android to
+/// `THREAD_PRIORITY_BACKGROUND` (nice +10) so background conversion and any
+/// child threads it spawns do not starve the UI and raster threads.
+#[cfg(target_os = "android")]
+fn lower_current_thread_priority() {
+    const PRIO_PROCESS: i32 = 0;
+    const THREAD_PRIORITY_BACKGROUND: i32 = 10;
+    unsafe extern "C" {
+        fn setpriority(which: i32, who: u32, prio: i32) -> i32;
+    }
+    // SAFETY: `setpriority(PRIO_PROCESS, 0, prio)` is a standard POSIX/Bionic
+    // call that adjusts only the calling thread's nice value on Android.
+    let _ = unsafe { setpriority(PRIO_PROCESS, 0, THREAD_PRIORITY_BACKGROUND) };
+}
+
+#[cfg(not(target_os = "android"))]
+fn lower_current_thread_priority() {}
+
 /// Lazily loads the PDF layout model once into memory.
 ///
 /// Subsequent calls are no-ops once loaded. In the open build without the
@@ -81,8 +99,14 @@ pub fn init_pdf_model(bytes: Vec<u8>) -> Result<(), String> {
         if PDF_MODEL.get().is_some() {
             return Ok(());
         }
-        let model =
-            flow_pdf::layout::LayoutModel::load_default(&bytes).map_err(|e| e.to_string())?;
+        // Load on a dedicated low-priority thread so ONNX Runtime's worker
+        // pool inherits background priority without altering FRB's pool.
+        let model = std::thread::spawn(move || {
+            lower_current_thread_priority();
+            flow_pdf::layout::LayoutModel::load_default(&bytes).map_err(|e| e.to_string())
+        })
+        .join()
+        .map_err(|_| "internal error: pdf model loader panicked".to_string())??;
         let _ = PDF_MODEL.set(std::sync::Arc::new(model));
         Ok(())
     }
@@ -183,6 +207,7 @@ pub fn import_book(fd: i32, kind: SourceKind, sink: StreamSink<ImportEvent>) {
     let source = source_from_fd(fd);
     let _ = sink.add(ImportEvent::Started(job_id));
     std::thread::spawn(move || {
+        lower_current_thread_priority();
         let converter = converter_for(kind);
         run_job(job_id, &*converter, source, kind, &token, &mut |e| {
             let _ = sink.add(e);

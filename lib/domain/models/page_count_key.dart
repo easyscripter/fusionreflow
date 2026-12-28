@@ -1,20 +1,26 @@
-import 'package:freezed_annotation/freezed_annotation.dart' show immutable;
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'page_count_key.freezed.dart';
 
 /// Cache key identifying a book's layout parameters and chapter lengths.
-@immutable
-class PageCountKey {
-  const new({
-    required this.width,
-    required this.height,
-    required this.fontSize,
-    required this.lineHeight,
-    required this.fontFamily,
-    required this.paddingHorizontal,
-    required this.justify,
-    required this.hyphenate,
-    required this.chapterCount,
-    required this.chapterLengthsHash,
-  });
+@freezed
+abstract class PageCountKey with _$PageCountKey {
+  /// Creates a cache key.
+  const factory({
+    required int width,
+    required int height,
+    required double fontSize,
+    required double lineHeight,
+    required String fontFamily,
+    required double paddingHorizontal,
+    required bool justify,
+    required bool hyphenate,
+    required int chapterCount,
+    required int chapterLengthsHash,
+  }) = _PageCountKey;
+
+  // ignore: unnecessary_type_name_in_constructor (required by freezed)
+  const PageCountKey._();
 
   /// Creates a [PageCountKey] from a JSON map, or null if malformed.
   static PageCountKey? tryFromJson(Map<String, Object?> json) {
@@ -64,41 +70,7 @@ class PageCountKey {
     return hash;
   }
 
-  final int width;
-  final int height;
-  final double fontSize;
-  final double lineHeight;
-  final String fontFamily;
-  final double paddingHorizontal;
-  final bool justify;
-  final bool hyphenate;
-  final int chapterCount;
-  final int chapterLengthsHash;
-
-  PageCountKey copyWith({
-    int? width,
-    int? height,
-    double? fontSize,
-    double? lineHeight,
-    String? fontFamily,
-    double? paddingHorizontal,
-    bool? justify,
-    bool? hyphenate,
-    int? chapterCount,
-    int? chapterLengthsHash,
-  }) => PageCountKey(
-    width: width ?? this.width,
-    height: height ?? this.height,
-    fontSize: fontSize ?? this.fontSize,
-    lineHeight: lineHeight ?? this.lineHeight,
-    fontFamily: fontFamily ?? this.fontFamily,
-    paddingHorizontal: paddingHorizontal ?? this.paddingHorizontal,
-    justify: justify ?? this.justify,
-    hyphenate: hyphenate ?? this.hyphenate,
-    chapterCount: chapterCount ?? this.chapterCount,
-    chapterLengthsHash: chapterLengthsHash ?? this.chapterLengthsHash,
-  );
-
+  /// Serializes this key to JSON.
   Map<String, Object?> toJson() => {
     'width': width,
     'height': height,
@@ -111,32 +83,4 @@ class PageCountKey {
     'chapterCount': chapterCount,
     'chapterLengthsHash': chapterLengthsHash,
   };
-
-  @override
-  bool operator ==(Object other) =>
-      other is PageCountKey &&
-      width == other.width &&
-      height == other.height &&
-      fontSize == other.fontSize &&
-      lineHeight == other.lineHeight &&
-      fontFamily == other.fontFamily &&
-      paddingHorizontal == other.paddingHorizontal &&
-      justify == other.justify &&
-      hyphenate == other.hyphenate &&
-      chapterCount == other.chapterCount &&
-      chapterLengthsHash == other.chapterLengthsHash;
-
-  @override
-  int get hashCode => Object.hash(
-    width,
-    height,
-    fontSize,
-    lineHeight,
-    fontFamily,
-    paddingHorizontal,
-    justify,
-    hyphenate,
-    chapterCount,
-    chapterLengthsHash,
-  );
 }
