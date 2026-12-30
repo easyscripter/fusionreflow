@@ -81,7 +81,17 @@ class ReaderViewportScheduler {
       if (_pendingStyle != null) {
         // User returned to the currently rendered layout before debounce fired.
         _cancelPending();
-        if (!_dispatchInFlight) _setRelayouting(value: false);
+        if (!_dispatchInFlight) {
+          if (scheduleImmediate != null) {
+            scheduleImmediate(() {
+              if (!_disposed && !_dispatchInFlight && _pendingStyle == null) {
+                _setRelayouting(value: false);
+              }
+            });
+          } else {
+            _setRelayouting(value: false);
+          }
+        }
       }
       return;
     }

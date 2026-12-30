@@ -220,4 +220,37 @@ void main() {
       21,
     );
   });
+
+  testWidgets('reader_settings_revert_within_debounce_does_not_throw', (
+    tester,
+  ) async {
+    final settingsRepo = FakeReaderSettingsRepository();
+    await pumpApp(
+      tester,
+      books: _bookRepo(),
+      settings: settingsRepo,
+      location: AppRoutes.readerOf(_id),
+    );
+
+    await tester.tapAt(const Offset(195, 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Настройки'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Увеличить шрифт'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.byTooltip('Уменьшить шрифт'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(tester.takeException(), isNull);
+    expect(
+      _container(tester)
+          .read(readerViewModelProvider(_id))
+          .value
+          ?.style
+          ?.fontSize,
+      18,
+    );
+  });
 }
