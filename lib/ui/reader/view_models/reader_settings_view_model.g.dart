@@ -37,7 +37,7 @@ final class ReaderSettingsViewModelProvider
 }
 
 String _$readerSettingsViewModelHash() =>
-    r'36d5f0f733beca6101c3f2b605a54df5661c5461';
+    r'f4a7bf658632b82e71a9a60c64402241591cf4c6';
 
 /// Manages the active [ReaderSettings] with optimistic updates and persistence.
 
