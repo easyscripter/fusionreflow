@@ -641,6 +641,7 @@ class _Run {
           end: i + 1 < _pages.length ? _pages[i + 1].start : length,
           items: _pages[i].items,
           last: i == _pages.length - 1,
+          textColor: style.textColor,
         ),
     ];
   }

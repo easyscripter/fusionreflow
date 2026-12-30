@@ -18,11 +18,30 @@ class FlowPagePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final line = Paint()..color = style.mutedColor;
+    final tintText =
+        page.textColor != null && page.textColor != style.textColor;
+    if (!tintText) {
+      _paintAll(canvas, line);
+      return;
+    }
+    // Single saveLayer for all text on the page while theme relayout is still
+    // running, keeping images and rules untouched by the color filter.
+    canvas.saveLayer(
+      Offset.zero & size,
+      Paint()..colorFilter = ColorFilter.mode(style.textColor, BlendMode.srcIn),
+    );
+    _paintTextOnly(canvas);
+    canvas.restore();
+    _paintNonTextOnly(canvas, line);
+  }
+
+  void _paintAll(Canvas canvas, Paint line) {
     FlowPageItem? previous;
     for (final item in page.items) {
       switch (item) {
         case FlowLineItem():
-          _paintLine(canvas, item);
+          _paintLineText(canvas, item);
+          _paintLineImages(canvas, item);
         case FlowLabelItem():
           item.painter.paint(canvas, item.rect.topLeft);
         case FlowPictureItem():
@@ -30,23 +49,68 @@ class FlowPagePainter extends CustomPainter {
         case FlowRuleItem():
           canvas.drawRect(item.rect, line);
         case FlowRowItem():
-          // Adjoining rows share their border.
-          final joined =
-              previous is FlowRowItem &&
-              (previous.rect.bottom - item.rect.top).abs() < 0.01;
-          _paintRow(canvas, item, line, topBorder: !joined);
+          final joined = _rowsJoined(previous, item);
+          _paintRowBorders(canvas, item, line, topBorder: !joined);
+          _paintRowText(canvas, item);
+          _paintRowImages(canvas, item);
       }
       previous = item;
     }
   }
 
-  void _paintLine(Canvas canvas, FlowLineItem item) {
+  void _paintTextOnly(Canvas canvas) {
+    for (final item in page.items) {
+      switch (item) {
+        case FlowLineItem():
+          _paintLineText(canvas, item);
+        case FlowLabelItem():
+          item.painter.paint(canvas, item.rect.topLeft);
+        case FlowRowItem():
+          _paintRowText(canvas, item);
+        case FlowPictureItem() || FlowRuleItem():
+      }
+    }
+  }
+
+  void _paintNonTextOnly(Canvas canvas, Paint line) {
+    FlowPageItem? previous;
+    for (final item in page.items) {
+      switch (item) {
+        case FlowLineItem():
+          _paintLineImages(canvas, item);
+        case FlowPictureItem():
+          _paintPicture(canvas, item);
+        case FlowRuleItem():
+          canvas.drawRect(item.rect, line);
+        case FlowRowItem():
+          final joined = _rowsJoined(previous, item);
+          _paintRowBorders(canvas, item, line, topBorder: !joined);
+          _paintRowImages(canvas, item);
+        case FlowLabelItem():
+      }
+      previous = item;
+    }
+  }
+
+  bool _rowsJoined(FlowPageItem? previous, FlowRowItem item) =>
+      previous is FlowRowItem &&
+      (previous.rect.bottom - item.rect.top).abs() < 0.01;
+
+  void _paintLineText(Canvas canvas, FlowLineItem item) {
     canvas
       ..save()
       ..translate(item.rect.left, item.rect.top);
     for (final run in item.runs) {
       run.painter.paint(canvas, run.offset);
     }
+    canvas.restore();
+  }
+
+  void _paintLineImages(Canvas canvas, FlowLineItem item) {
+    if (item.inlineImages.isEmpty) return;
+    canvas
+      ..save()
+      ..translate(item.rect.left, item.rect.top);
     for (final inline in item.inlineImages) {
       final decoded = images[inline.bytes];
       if (decoded == null) continue;
@@ -80,7 +144,7 @@ class FlowPagePainter extends CustomPainter {
         fit: BoxFit.contain,
       );
 
-  void _paintRow(
+  void _paintRowBorders(
     Canvas canvas,
     FlowRowItem item,
     Paint line, {
@@ -100,8 +164,16 @@ class FlowPagePainter extends CustomPainter {
     for (final x in item.columnXs) {
       canvas.drawRect(Rect.fromLTRB(x, rect.top, x + 1, rect.bottom), line);
     }
+  }
+
+  void _paintRowText(Canvas canvas, FlowRowItem item) {
     for (final cell in item.cells) {
       cell.painter.paint(canvas, cell.rect.topLeft);
+    }
+  }
+
+  void _paintRowImages(Canvas canvas, FlowRowItem item) {
+    for (final cell in item.cells) {
       for (final inline in cell.inlineImages) {
         final decoded = images[inline.bytes];
         if (decoded == null) continue;

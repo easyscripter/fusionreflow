@@ -419,4 +419,88 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get notificationImportFailed => 'Не удалось добавить книгу';
+
+  @override
+  String get readerSettings => 'Настройки';
+
+  @override
+  String get readerSettingsTitle => 'Настройки чтения';
+
+  @override
+  String get readerSettingsClose => 'Закрыть настройки';
+
+  @override
+  String get readerSettingsReset => 'Сбросить';
+
+  @override
+  String get readerSettingsTheme => 'Тема';
+
+  @override
+  String get readerThemeSystem => 'Системная';
+
+  @override
+  String get readerThemeLight => 'Светлая';
+
+  @override
+  String get readerThemeSepia => 'Сепия';
+
+  @override
+  String get readerThemeDark => 'Тёмная';
+
+  @override
+  String get readerThemeBlack => 'Чёрная';
+
+  @override
+  String get readerSettingsFont => 'Шрифт';
+
+  @override
+  String get readerFontSystem => 'Системный';
+
+  @override
+  String get readerSettingsFontSize => 'Размер шрифта';
+
+  @override
+  String get readerSettingsFontSizeDecrease => 'Уменьшить шрифт';
+
+  @override
+  String get readerSettingsFontSizeIncrease => 'Увеличить шрифт';
+
+  @override
+  String get readerSettingsLineHeight => 'Межстрочный интервал';
+
+  @override
+  String get readerSettingsLineHeightDecrease => 'Уменьшить интервал';
+
+  @override
+  String get readerSettingsLineHeightIncrease => 'Увеличить интервал';
+
+  @override
+  String get readerSettingsMargins => 'Поля';
+
+  @override
+  String get readerMarginNarrow => 'Узкие';
+
+  @override
+  String get readerMarginMedium => 'Средние';
+
+  @override
+  String get readerMarginWide => 'Широкие';
+
+  @override
+  String get readerSettingsAlignment => 'Выравнивание';
+
+  @override
+  String get readerAlignJustify => 'По ширине';
+
+  @override
+  String get readerAlignLeft => 'По левому краю';
+
+  @override
+  String get readerSettingsHyphenation => 'Переносы слов';
+
+  @override
+  String get readerSettingsSaveFailed => 'Не удалось сохранить настройки';
+
+  @override
+  String get readerThemeSample => 'А';
 }

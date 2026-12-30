@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:fusionreflow/domain/models/reader_settings.dart';
 
 /// Палитра читалки: страница книги и её хром.
 ///
@@ -97,6 +98,19 @@ class ReaderPalette {
     onAccent: Color(0xFF000000),
     accentContainer: Color(0xFF1F1A50),
   );
+
+  /// Яркость фона страницы (для цвета иконок системного статус-бара).
+  bool get isDark => this == dark || this == black;
+
+  /// Разрешает [theme] в конкретную палитру с учётом системной [brightness].
+  static ReaderPalette resolve(ReaderTheme theme, Brightness brightness) =>
+      switch (theme) {
+        ReaderTheme.system => brightness == Brightness.dark ? dark : light,
+        ReaderTheme.light => light,
+        ReaderTheme.sepia => sepia,
+        ReaderTheme.dark => dark,
+        ReaderTheme.black => black,
+      };
 
   static const List<ReaderPalette> values = [light, dark, sepia, black];
 }

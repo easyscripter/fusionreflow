@@ -62,7 +62,7 @@ final class ReaderViewModelProvider
   }
 }
 
-String _$readerViewModelHash() => r'11840fe8d0e2381ae022c9c6333f6818c5052bba';
+String _$readerViewModelHash() => r'3f79e6cb5fc1cdede0556cb515a19aa042e173a3';
 
 /// Reading of book [bookId]: opens it at the saved position, lays out the
 /// current chapter and its neighbours, counts remaining chapters in the

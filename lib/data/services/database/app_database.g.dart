@@ -1004,15 +1004,522 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
   }
 }
 
+class $ReaderSettingsTableTable extends ReaderSettingsTable
+    with TableInfo<$ReaderSettingsTableTable, ReaderSettingsRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReaderSettingsTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<ReaderTheme, int> theme =
+      GeneratedColumn<int>(
+        'theme',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(0),
+      ).withConverter<ReaderTheme>($ReaderSettingsTableTable.$convertertheme);
+  @override
+  late final GeneratedColumnWithTypeConverter<ReaderFont, int> font =
+      GeneratedColumn<int>(
+        'font',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(0),
+      ).withConverter<ReaderFont>($ReaderSettingsTableTable.$converterfont);
+  static const VerificationMeta _fontSizeMeta = const VerificationMeta(
+    'fontSize',
+  );
+  @override
+  late final GeneratedColumn<int> fontSize = GeneratedColumn<int>(
+    'font_size',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(18),
+  );
+  static const VerificationMeta _lineHeightMeta = const VerificationMeta(
+    'lineHeight',
+  );
+  @override
+  late final GeneratedColumn<double> lineHeight = GeneratedColumn<double>(
+    'line_height',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1.5),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<ReaderMargin, int> margin =
+      GeneratedColumn<int>(
+        'margin',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(1),
+      ).withConverter<ReaderMargin>($ReaderSettingsTableTable.$convertermargin);
+  static const VerificationMeta _justifyMeta = const VerificationMeta(
+    'justify',
+  );
+  @override
+  late final GeneratedColumn<bool> justify = GeneratedColumn<bool>(
+    'justify',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("justify" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _hyphenateMeta = const VerificationMeta(
+    'hyphenate',
+  );
+  @override
+  late final GeneratedColumn<bool> hyphenate = GeneratedColumn<bool>(
+    'hyphenate',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("hyphenate" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    theme,
+    font,
+    fontSize,
+    lineHeight,
+    margin,
+    justify,
+    hyphenate,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'reader_settings_table';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReaderSettingsRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('font_size')) {
+      context.handle(
+        _fontSizeMeta,
+        fontSize.isAcceptableOrUnknown(data['font_size']!, _fontSizeMeta),
+      );
+    }
+    if (data.containsKey('line_height')) {
+      context.handle(
+        _lineHeightMeta,
+        lineHeight.isAcceptableOrUnknown(data['line_height']!, _lineHeightMeta),
+      );
+    }
+    if (data.containsKey('justify')) {
+      context.handle(
+        _justifyMeta,
+        justify.isAcceptableOrUnknown(data['justify']!, _justifyMeta),
+      );
+    }
+    if (data.containsKey('hyphenate')) {
+      context.handle(
+        _hyphenateMeta,
+        hyphenate.isAcceptableOrUnknown(data['hyphenate']!, _hyphenateMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReaderSettingsRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReaderSettingsRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      theme: $ReaderSettingsTableTable.$convertertheme.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}theme'],
+        )!,
+      ),
+      font: $ReaderSettingsTableTable.$converterfont.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}font'],
+        )!,
+      ),
+      fontSize: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}font_size'],
+      )!,
+      lineHeight: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}line_height'],
+      )!,
+      margin: $ReaderSettingsTableTable.$convertermargin.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}margin'],
+        )!,
+      ),
+      justify: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}justify'],
+      )!,
+      hyphenate: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}hyphenate'],
+      )!,
+    );
+  }
+
+  @override
+  $ReaderSettingsTableTable createAlias(String alias) {
+    return $ReaderSettingsTableTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<ReaderTheme, int> $convertertheme =
+      const SafeEnumConverter(ReaderTheme.values, ReaderTheme.system);
+  static TypeConverter<ReaderFont, int> $converterfont =
+      const SafeEnumConverter(ReaderFont.values, ReaderFont.literata);
+  static TypeConverter<ReaderMargin, int> $convertermargin =
+      const SafeEnumConverter(ReaderMargin.values, ReaderMargin.medium);
+}
+
+class ReaderSettingsRow extends DataClass
+    implements Insertable<ReaderSettingsRow> {
+  final int id;
+  final ReaderTheme theme;
+  final ReaderFont font;
+  final int fontSize;
+  final double lineHeight;
+  final ReaderMargin margin;
+  final bool justify;
+  final bool hyphenate;
+  const ReaderSettingsRow({
+    required this.id,
+    required this.theme,
+    required this.font,
+    required this.fontSize,
+    required this.lineHeight,
+    required this.margin,
+    required this.justify,
+    required this.hyphenate,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    {
+      map['theme'] = Variable<int>(
+        $ReaderSettingsTableTable.$convertertheme.toSql(theme),
+      );
+    }
+    {
+      map['font'] = Variable<int>(
+        $ReaderSettingsTableTable.$converterfont.toSql(font),
+      );
+    }
+    map['font_size'] = Variable<int>(fontSize);
+    map['line_height'] = Variable<double>(lineHeight);
+    {
+      map['margin'] = Variable<int>(
+        $ReaderSettingsTableTable.$convertermargin.toSql(margin),
+      );
+    }
+    map['justify'] = Variable<bool>(justify);
+    map['hyphenate'] = Variable<bool>(hyphenate);
+    return map;
+  }
+
+  ReaderSettingsTableCompanion toCompanion(bool nullToAbsent) {
+    return ReaderSettingsTableCompanion(
+      id: Value(id),
+      theme: Value(theme),
+      font: Value(font),
+      fontSize: Value(fontSize),
+      lineHeight: Value(lineHeight),
+      margin: Value(margin),
+      justify: Value(justify),
+      hyphenate: Value(hyphenate),
+    );
+  }
+
+  factory ReaderSettingsRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReaderSettingsRow(
+      id: serializer.fromJson<int>(json['id']),
+      theme: serializer.fromJson<ReaderTheme>(json['theme']),
+      font: serializer.fromJson<ReaderFont>(json['font']),
+      fontSize: serializer.fromJson<int>(json['fontSize']),
+      lineHeight: serializer.fromJson<double>(json['lineHeight']),
+      margin: serializer.fromJson<ReaderMargin>(json['margin']),
+      justify: serializer.fromJson<bool>(json['justify']),
+      hyphenate: serializer.fromJson<bool>(json['hyphenate']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'theme': serializer.toJson<ReaderTheme>(theme),
+      'font': serializer.toJson<ReaderFont>(font),
+      'fontSize': serializer.toJson<int>(fontSize),
+      'lineHeight': serializer.toJson<double>(lineHeight),
+      'margin': serializer.toJson<ReaderMargin>(margin),
+      'justify': serializer.toJson<bool>(justify),
+      'hyphenate': serializer.toJson<bool>(hyphenate),
+    };
+  }
+
+  ReaderSettingsRow copyWith({
+    int? id,
+    ReaderTheme? theme,
+    ReaderFont? font,
+    int? fontSize,
+    double? lineHeight,
+    ReaderMargin? margin,
+    bool? justify,
+    bool? hyphenate,
+  }) => ReaderSettingsRow(
+    id: id ?? this.id,
+    theme: theme ?? this.theme,
+    font: font ?? this.font,
+    fontSize: fontSize ?? this.fontSize,
+    lineHeight: lineHeight ?? this.lineHeight,
+    margin: margin ?? this.margin,
+    justify: justify ?? this.justify,
+    hyphenate: hyphenate ?? this.hyphenate,
+  );
+  ReaderSettingsRow copyWithCompanion(ReaderSettingsTableCompanion data) {
+    return ReaderSettingsRow(
+      id: data.id.present ? data.id.value : this.id,
+      theme: data.theme.present ? data.theme.value : this.theme,
+      font: data.font.present ? data.font.value : this.font,
+      fontSize: data.fontSize.present ? data.fontSize.value : this.fontSize,
+      lineHeight: data.lineHeight.present
+          ? data.lineHeight.value
+          : this.lineHeight,
+      margin: data.margin.present ? data.margin.value : this.margin,
+      justify: data.justify.present ? data.justify.value : this.justify,
+      hyphenate: data.hyphenate.present ? data.hyphenate.value : this.hyphenate,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReaderSettingsRow(')
+          ..write('id: $id, ')
+          ..write('theme: $theme, ')
+          ..write('font: $font, ')
+          ..write('fontSize: $fontSize, ')
+          ..write('lineHeight: $lineHeight, ')
+          ..write('margin: $margin, ')
+          ..write('justify: $justify, ')
+          ..write('hyphenate: $hyphenate')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    theme,
+    font,
+    fontSize,
+    lineHeight,
+    margin,
+    justify,
+    hyphenate,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReaderSettingsRow &&
+          other.id == this.id &&
+          other.theme == this.theme &&
+          other.font == this.font &&
+          other.fontSize == this.fontSize &&
+          other.lineHeight == this.lineHeight &&
+          other.margin == this.margin &&
+          other.justify == this.justify &&
+          other.hyphenate == this.hyphenate);
+}
+
+class ReaderSettingsTableCompanion extends UpdateCompanion<ReaderSettingsRow> {
+  final Value<int> id;
+  final Value<ReaderTheme> theme;
+  final Value<ReaderFont> font;
+  final Value<int> fontSize;
+  final Value<double> lineHeight;
+  final Value<ReaderMargin> margin;
+  final Value<bool> justify;
+  final Value<bool> hyphenate;
+  const ReaderSettingsTableCompanion({
+    this.id = const Value.absent(),
+    this.theme = const Value.absent(),
+    this.font = const Value.absent(),
+    this.fontSize = const Value.absent(),
+    this.lineHeight = const Value.absent(),
+    this.margin = const Value.absent(),
+    this.justify = const Value.absent(),
+    this.hyphenate = const Value.absent(),
+  });
+  ReaderSettingsTableCompanion.insert({
+    this.id = const Value.absent(),
+    this.theme = const Value.absent(),
+    this.font = const Value.absent(),
+    this.fontSize = const Value.absent(),
+    this.lineHeight = const Value.absent(),
+    this.margin = const Value.absent(),
+    this.justify = const Value.absent(),
+    this.hyphenate = const Value.absent(),
+  });
+  static Insertable<ReaderSettingsRow> custom({
+    Expression<int>? id,
+    Expression<int>? theme,
+    Expression<int>? font,
+    Expression<int>? fontSize,
+    Expression<double>? lineHeight,
+    Expression<int>? margin,
+    Expression<bool>? justify,
+    Expression<bool>? hyphenate,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (theme != null) 'theme': theme,
+      if (font != null) 'font': font,
+      if (fontSize != null) 'font_size': fontSize,
+      if (lineHeight != null) 'line_height': lineHeight,
+      if (margin != null) 'margin': margin,
+      if (justify != null) 'justify': justify,
+      if (hyphenate != null) 'hyphenate': hyphenate,
+    });
+  }
+
+  ReaderSettingsTableCompanion copyWith({
+    Value<int>? id,
+    Value<ReaderTheme>? theme,
+    Value<ReaderFont>? font,
+    Value<int>? fontSize,
+    Value<double>? lineHeight,
+    Value<ReaderMargin>? margin,
+    Value<bool>? justify,
+    Value<bool>? hyphenate,
+  }) {
+    return ReaderSettingsTableCompanion(
+      id: id ?? this.id,
+      theme: theme ?? this.theme,
+      font: font ?? this.font,
+      fontSize: fontSize ?? this.fontSize,
+      lineHeight: lineHeight ?? this.lineHeight,
+      margin: margin ?? this.margin,
+      justify: justify ?? this.justify,
+      hyphenate: hyphenate ?? this.hyphenate,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (theme.present) {
+      map['theme'] = Variable<int>(
+        $ReaderSettingsTableTable.$convertertheme.toSql(theme.value),
+      );
+    }
+    if (font.present) {
+      map['font'] = Variable<int>(
+        $ReaderSettingsTableTable.$converterfont.toSql(font.value),
+      );
+    }
+    if (fontSize.present) {
+      map['font_size'] = Variable<int>(fontSize.value);
+    }
+    if (lineHeight.present) {
+      map['line_height'] = Variable<double>(lineHeight.value);
+    }
+    if (margin.present) {
+      map['margin'] = Variable<int>(
+        $ReaderSettingsTableTable.$convertermargin.toSql(margin.value),
+      );
+    }
+    if (justify.present) {
+      map['justify'] = Variable<bool>(justify.value);
+    }
+    if (hyphenate.present) {
+      map['hyphenate'] = Variable<bool>(hyphenate.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReaderSettingsTableCompanion(')
+          ..write('id: $id, ')
+          ..write('theme: $theme, ')
+          ..write('font: $font, ')
+          ..write('fontSize: $fontSize, ')
+          ..write('lineHeight: $lineHeight, ')
+          ..write('margin: $margin, ')
+          ..write('justify: $justify, ')
+          ..write('hyphenate: $hyphenate')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $BooksTable books = $BooksTable(this);
+  late final $ReaderSettingsTableTable readerSettingsTable =
+      $ReaderSettingsTableTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [books];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    books,
+    readerSettingsTable,
+  ];
 }
 
 typedef $$BooksTableCreateCompanionBuilder = BooksCompanion Function({
@@ -1459,12 +1966,297 @@ typedef $$BooksTableProcessedTableManager =
       BookRow,
       PrefetchHooks Function()
     >;
+typedef $$ReaderSettingsTableTableCreateCompanionBuilder =
+    ReaderSettingsTableCompanion Function({
+      Value<int> id,
+      Value<ReaderTheme> theme,
+      Value<ReaderFont> font,
+      Value<int> fontSize,
+      Value<double> lineHeight,
+      Value<ReaderMargin> margin,
+      Value<bool> justify,
+      Value<bool> hyphenate,
+    });
+typedef $$ReaderSettingsTableTableUpdateCompanionBuilder =
+    ReaderSettingsTableCompanion Function({
+      Value<int> id,
+      Value<ReaderTheme> theme,
+      Value<ReaderFont> font,
+      Value<int> fontSize,
+      Value<double> lineHeight,
+      Value<ReaderMargin> margin,
+      Value<bool> justify,
+      Value<bool> hyphenate,
+    });
+
+class $$ReaderSettingsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $ReaderSettingsTableTable> {
+  $$ReaderSettingsTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<ReaderTheme, ReaderTheme, int> get theme =>
+      $composableBuilder(
+        column: $table.theme,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<ReaderFont, ReaderFont, int> get font =>
+      $composableBuilder(
+        column: $table.font,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get fontSize => $composableBuilder(
+    column: $table.fontSize,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lineHeight => $composableBuilder(
+    column: $table.lineHeight,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<ReaderMargin, ReaderMargin, int> get margin =>
+      $composableBuilder(
+        column: $table.margin,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<bool> get justify => $composableBuilder(
+    column: $table.justify,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get hyphenate => $composableBuilder(
+    column: $table.hyphenate,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ReaderSettingsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $ReaderSettingsTableTable> {
+  $$ReaderSettingsTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get theme => $composableBuilder(
+    column: $table.theme,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get font => $composableBuilder(
+    column: $table.font,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get fontSize => $composableBuilder(
+    column: $table.fontSize,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lineHeight => $composableBuilder(
+    column: $table.lineHeight,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get margin => $composableBuilder(
+    column: $table.margin,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get justify => $composableBuilder(
+    column: $table.justify,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get hyphenate => $composableBuilder(
+    column: $table.hyphenate,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ReaderSettingsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ReaderSettingsTableTable> {
+  $$ReaderSettingsTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<ReaderTheme, int> get theme =>
+      $composableBuilder(column: $table.theme, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<ReaderFont, int> get font =>
+      $composableBuilder(column: $table.font, builder: (column) => column);
+
+  GeneratedColumn<int> get fontSize =>
+      $composableBuilder(column: $table.fontSize, builder: (column) => column);
+
+  GeneratedColumn<double> get lineHeight => $composableBuilder(
+    column: $table.lineHeight,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<ReaderMargin, int> get margin =>
+      $composableBuilder(column: $table.margin, builder: (column) => column);
+
+  GeneratedColumn<bool> get justify =>
+      $composableBuilder(column: $table.justify, builder: (column) => column);
+
+  GeneratedColumn<bool> get hyphenate =>
+      $composableBuilder(column: $table.hyphenate, builder: (column) => column);
+}
+
+class $$ReaderSettingsTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ReaderSettingsTableTable,
+          ReaderSettingsRow,
+          $$ReaderSettingsTableTableFilterComposer,
+          $$ReaderSettingsTableTableOrderingComposer,
+          $$ReaderSettingsTableTableAnnotationComposer,
+          $$ReaderSettingsTableTableCreateCompanionBuilder,
+          $$ReaderSettingsTableTableUpdateCompanionBuilder,
+          (
+            ReaderSettingsRow,
+            BaseReferences<
+              _$AppDatabase,
+              $ReaderSettingsTableTable,
+              ReaderSettingsRow
+            >,
+          ),
+          ReaderSettingsRow,
+          PrefetchHooks Function()
+        > {
+  $$ReaderSettingsTableTableTableManager(
+    _$AppDatabase db,
+    $ReaderSettingsTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ReaderSettingsTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ReaderSettingsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ReaderSettingsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<ReaderTheme> theme = const Value.absent(),
+                Value<ReaderFont> font = const Value.absent(),
+                Value<int> fontSize = const Value.absent(),
+                Value<double> lineHeight = const Value.absent(),
+                Value<ReaderMargin> margin = const Value.absent(),
+                Value<bool> justify = const Value.absent(),
+                Value<bool> hyphenate = const Value.absent(),
+              }) => ReaderSettingsTableCompanion(
+                id: id,
+                theme: theme,
+                font: font,
+                fontSize: fontSize,
+                lineHeight: lineHeight,
+                margin: margin,
+                justify: justify,
+                hyphenate: hyphenate,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<ReaderTheme> theme = const Value.absent(),
+                Value<ReaderFont> font = const Value.absent(),
+                Value<int> fontSize = const Value.absent(),
+                Value<double> lineHeight = const Value.absent(),
+                Value<ReaderMargin> margin = const Value.absent(),
+                Value<bool> justify = const Value.absent(),
+                Value<bool> hyphenate = const Value.absent(),
+              }) => ReaderSettingsTableCompanion.insert(
+                id: id,
+                theme: theme,
+                font: font,
+                fontSize: fontSize,
+                lineHeight: lineHeight,
+                margin: margin,
+                justify: justify,
+                hyphenate: hyphenate,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ReaderSettingsTableTable, ReaderSettingsRow>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ReaderSettingsTableTable,
+                    ReaderSettingsRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ReaderSettingsTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ReaderSettingsTableTable,
+      ReaderSettingsRow,
+      $$ReaderSettingsTableTableFilterComposer,
+      $$ReaderSettingsTableTableOrderingComposer,
+      $$ReaderSettingsTableTableAnnotationComposer,
+      $$ReaderSettingsTableTableCreateCompanionBuilder,
+      $$ReaderSettingsTableTableUpdateCompanionBuilder,
+      (
+        ReaderSettingsRow,
+        BaseReferences<
+          _$AppDatabase,
+          $ReaderSettingsTableTable,
+          ReaderSettingsRow
+        >,
+      ),
+      ReaderSettingsRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
   $AppDatabaseManager(this._db);
   $$BooksTableTableManager get books =>
       $$BooksTableTableManager(_db, _db.books);
+  $$ReaderSettingsTableTableTableManager get readerSettingsTable =>
+      $$ReaderSettingsTableTableTableManager(_db, _db.readerSettingsTable);
 }
 
 // **************************************************************************

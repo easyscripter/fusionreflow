@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fusionreflow/data/repositories/import_repository.dart';
+import 'package:fusionreflow/domain/models/reader_settings.dart';
 import 'package:fusionreflow/l10n/app_localizations.dart';
 import 'package:fusionreflow/ui/core/theme/app_dimens.dart';
 import 'package:fusionreflow/ui/core/theme/app_icons.dart';
@@ -10,6 +11,7 @@ import 'package:fusionreflow/ui/core/widgets/app_icon.dart';
 import 'package:fusionreflow/ui/import/view_models/import_view_model.dart';
 import 'package:fusionreflow/ui/reader/reader_layout_snapshot.dart';
 import 'package:fusionreflow/ui/reader/reader_page_metrics.dart';
+import 'package:fusionreflow/ui/reader/view_models/reader_settings_view_model.dart';
 
 /// Лист «Добавить книгу»: пока один пункт — выбор файла (папка — позже).
 class AddBookSheet extends ConsumerWidget {
@@ -59,9 +61,13 @@ class AddBookSheet extends ConsumerWidget {
               child: InkWell(
                 key: const Key('pick_file'),
                 onTap: () {
+                  final settings =
+                      ref.read(readerSettingsViewModelProvider).value ??
+                      ReaderSettings.defaults;
                   final snapshot = readerLayoutSnapshotOf(
                     MediaQuery.of(context),
                     theme.brightness,
+                    settings,
                   );
                   ref
                       .read(readerLayoutSnapshotProvider.notifier)

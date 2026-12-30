@@ -28,6 +28,10 @@ Third-party components:
 
 - **Literata** font (`assets/fonts/literata/`): SIL Open Font License 1.1,
   see `assets/fonts/literata/OFL.txt`.
+- **PT Serif** font (`assets/fonts/pt_serif/`): SIL Open Font License 1.1,
+  see `assets/fonts/pt_serif/OFL.txt`.
+- **PT Sans** font (`assets/fonts/pt_sans/`): SIL Open Font License 1.1,
+  see `assets/fonts/pt_sans/OFL.txt`.
 - **JetBrains Mono** font (`assets/fonts/jetbrains_mono/`): SIL Open Font
   License 1.1, see `assets/fonts/jetbrains_mono/OFL.txt`.
 - **Golos Text** font (`assets/fonts/golos_text/`): SIL Open Font License 1.1,

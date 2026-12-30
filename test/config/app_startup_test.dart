@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fusionreflow/config/app_startup.dart';
 import 'package:fusionreflow/data/repositories/book_repository.dart';
+import 'package:fusionreflow/data/repositories/reader_settings_repository.dart';
 import 'package:fusionreflow/data/services/rust_core_service.dart';
 import 'package:fusionreflow/domain/models/book_entry.dart';
 import 'package:fusionreflow/domain/models/book_format.dart';
 import 'package:fusionreflow/domain/models/reading_position.dart';
 
+import '../helpers/fake_reader_settings_repository.dart';
 import '../helpers/fake_rust_core_service.dart';
 
 class _FakeBookRepository implements BookRepository {
@@ -66,6 +68,9 @@ ProviderContainer _container(
       ),
       bookRepositoryProvider.overrideWithValue(
         _FakeBookRepository(log, error: repoError),
+      ),
+      readerSettingsRepositoryProvider.overrideWithValue(
+        FakeReaderSettingsRepository(),
       ),
     ],
   );

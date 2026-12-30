@@ -799,6 +799,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t add book'**
   String get notificationImportFailed;
+
+  /// No description provided for @readerSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get readerSettings;
+
+  /// No description provided for @readerSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading settings'**
+  String get readerSettingsTitle;
+
+  /// No description provided for @readerSettingsClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close settings'**
+  String get readerSettingsClose;
+
+  /// No description provided for @readerSettingsReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get readerSettingsReset;
+
+  /// No description provided for @readerSettingsTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get readerSettingsTheme;
+
+  /// No description provided for @readerThemeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get readerThemeSystem;
+
+  /// No description provided for @readerThemeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get readerThemeLight;
+
+  /// No description provided for @readerThemeSepia.
+  ///
+  /// In en, this message translates to:
+  /// **'Sepia'**
+  String get readerThemeSepia;
+
+  /// No description provided for @readerThemeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get readerThemeDark;
+
+  /// No description provided for @readerThemeBlack.
+  ///
+  /// In en, this message translates to:
+  /// **'Black'**
+  String get readerThemeBlack;
+
+  /// No description provided for @readerSettingsFont.
+  ///
+  /// In en, this message translates to:
+  /// **'Font'**
+  String get readerSettingsFont;
+
+  /// No description provided for @readerFontSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get readerFontSystem;
+
+  /// No description provided for @readerSettingsFontSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Font size'**
+  String get readerSettingsFontSize;
+
+  /// No description provided for @readerSettingsFontSizeDecrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrease font size'**
+  String get readerSettingsFontSizeDecrease;
+
+  /// No description provided for @readerSettingsFontSizeIncrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase font size'**
+  String get readerSettingsFontSizeIncrease;
+
+  /// No description provided for @readerSettingsLineHeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Line spacing'**
+  String get readerSettingsLineHeight;
+
+  /// No description provided for @readerSettingsLineHeightDecrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrease line spacing'**
+  String get readerSettingsLineHeightDecrease;
+
+  /// No description provided for @readerSettingsLineHeightIncrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase line spacing'**
+  String get readerSettingsLineHeightIncrease;
+
+  /// No description provided for @readerSettingsMargins.
+  ///
+  /// In en, this message translates to:
+  /// **'Margins'**
+  String get readerSettingsMargins;
+
+  /// No description provided for @readerMarginNarrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Narrow'**
+  String get readerMarginNarrow;
+
+  /// No description provided for @readerMarginMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get readerMarginMedium;
+
+  /// No description provided for @readerMarginWide.
+  ///
+  /// In en, this message translates to:
+  /// **'Wide'**
+  String get readerMarginWide;
+
+  /// No description provided for @readerSettingsAlignment.
+  ///
+  /// In en, this message translates to:
+  /// **'Alignment'**
+  String get readerSettingsAlignment;
+
+  /// No description provided for @readerAlignJustify.
+  ///
+  /// In en, this message translates to:
+  /// **'Justify'**
+  String get readerAlignJustify;
+
+  /// No description provided for @readerAlignLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get readerAlignLeft;
+
+  /// No description provided for @readerSettingsHyphenation.
+  ///
+  /// In en, this message translates to:
+  /// **'Hyphenation'**
+  String get readerSettingsHyphenation;
+
+  /// No description provided for @readerSettingsSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save settings'**
+  String get readerSettingsSaveFailed;
+
+  /// No description provided for @readerThemeSample.
+  ///
+  /// In en, this message translates to:
+  /// **'A'**
+  String get readerThemeSample;
 }
 
 class _AppLocalizationsDelegate

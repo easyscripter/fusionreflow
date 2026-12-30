@@ -106,27 +106,29 @@ FontWeight? _weight(FlowTextSpan span, FlowText block) {
   return null;
 }
 
+String? _fontFamilyOrNull(String family) => family.isEmpty ? null : family;
+
 /// Base [TextStyle] of [block] at [size] pixels.
-TextStyle blockBaseStyle(FlowText block, FlowStyle style, double size) =>
-    TextStyle(
-      fontFamily: block.role == FlowTextRole.code
-          ? style.codeFontFamily
-          : style.fontFamily,
-      fontSize: size,
-      height: style.lineHeight,
-      color: block.role == FlowTextRole.footnote
-          ? style.mutedColor
-          : style.textColor,
-      fontWeight: block.role == FlowTextRole.heading
-          ? FontWeight.w600
-          : FontWeight.w400,
-      fontVariations: [
-        ui.FontVariation(
-          'wght',
-          block.role == FlowTextRole.heading ? 600 : 400,
-        ),
-      ],
-    );
+TextStyle blockBaseStyle(
+  FlowText block,
+  FlowStyle style,
+  double size,
+) => TextStyle(
+  fontFamily: _fontFamilyOrNull(
+    block.role == FlowTextRole.code ? style.codeFontFamily : style.fontFamily,
+  ),
+  fontSize: size,
+  height: style.lineHeight,
+  color: block.role == FlowTextRole.footnote
+      ? style.mutedColor
+      : style.textColor,
+  fontWeight: block.role == FlowTextRole.heading
+      ? FontWeight.w600
+      : FontWeight.w400,
+  fontVariations: [
+    ui.FontVariation('wght', block.role == FlowTextRole.heading ? 600 : 400),
+  ],
+);
 
 /// Style overrides of [span] inside [block]. When [explicitScriptShift] is
 /// true, sup/sub use [scriptFontScale] without OpenType font features (shifted
@@ -142,9 +144,11 @@ TextStyle spanTextStyle(
   final script = span.script;
   final scale = explicitScriptShift ? scriptFontScale : 0.75;
   return TextStyle(
-    fontFamily: span.code || block.role == FlowTextRole.code
-        ? style.codeFontFamily
-        : style.fontFamily,
+    fontFamily: _fontFamilyOrNull(
+      span.code || block.role == FlowTextRole.code
+          ? style.codeFontFamily
+          : style.fontFamily,
+    ),
     fontSize: script == FlowScript.normal ? null : size * scale,
     fontWeight: weight,
     // Literata is a variable font: the axis has to be set too.

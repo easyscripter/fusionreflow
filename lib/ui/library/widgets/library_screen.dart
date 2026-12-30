@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fusionreflow/domain/models/reader_settings.dart';
 import 'package:fusionreflow/l10n/app_localizations.dart';
 import 'package:fusionreflow/ui/import/view_models/import_state.dart';
 import 'package:fusionreflow/ui/import/view_models/import_view_model.dart';
@@ -12,6 +13,7 @@ import 'package:fusionreflow/ui/library/widgets/library_error_view.dart';
 import 'package:fusionreflow/ui/library/widgets/library_header.dart';
 import 'package:fusionreflow/ui/reader/reader_layout_snapshot.dart';
 import 'package:fusionreflow/ui/reader/reader_page_metrics.dart';
+import 'package:fusionreflow/ui/reader/view_models/reader_settings_view_model.dart';
 
 /// Раздел «Библиотека»: книги, «Продолжить чтение», сортировка, импорт.
 class LibraryScreen extends ConsumerWidget {
@@ -20,9 +22,13 @@ class LibraryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final settings =
+        ref.watch(readerSettingsViewModelProvider).value ??
+        ReaderSettings.defaults;
     final snapshot = readerLayoutSnapshotOf(
       MediaQuery.of(context),
       Theme.of(context).brightness,
+      settings,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (context.mounted) {

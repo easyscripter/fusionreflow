@@ -9,19 +9,22 @@ part of 'app_startup.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// Готовность приложения: мост Rust инициализирован, хранилище книг открыто
-/// (база открыта, уборка сирот прошла). Ошибки не глотаются.
+/// (база открыта, уборка сирот прошла), настройки чтения прогреты.
+/// Ошибки не глотаются.
 
 @ProviderFor(appStartup)
 final appStartupProvider = AppStartupProvider._();
 
 /// Готовность приложения: мост Rust инициализирован, хранилище книг открыто
-/// (база открыта, уборка сирот прошла). Ошибки не глотаются.
+/// (база открыта, уборка сирот прошла), настройки чтения прогреты.
+/// Ошибки не глотаются.
 
 final class AppStartupProvider
     extends $FunctionalProvider<AsyncValue<void>, void, FutureOr<void>>
     with $FutureModifier<void>, $FutureProvider<void> {
   /// Готовность приложения: мост Rust инициализирован, хранилище книг открыто
-  /// (база открыта, уборка сирот прошла). Ошибки не глотаются.
+  /// (база открыта, уборка сирот прошла), настройки чтения прогреты.
+  /// Ошибки не глотаются.
   AppStartupProvider._()
     : super(
         from: null,
@@ -47,4 +50,4 @@ final class AppStartupProvider
   }
 }
 
-String _$appStartupHash() => r'bbb99ddd660c45712cb8247817c11ef92631e265';
+String _$appStartupHash() => r'ea203a8d2dd7873add45d36a9315def0fb05167d';
