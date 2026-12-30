@@ -21,7 +21,7 @@ void main() {
     await service.write('a', Uint8List.fromList([1, 2, 3]));
 
     expect(await service.read('a'), [1, 2, 3]);
-    expect(books().listSync().map((e) => e.path.split('/').last), ['a.cbor']);
+    expect(books().listSync().map((e) => e.uri.pathSegments.last), ['a.cbor']);
   });
 
   test('delete missing file is no-op', () async {
