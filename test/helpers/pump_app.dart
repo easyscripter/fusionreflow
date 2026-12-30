@@ -7,6 +7,7 @@ import 'package:fusionreflow/config/flow_paginator_provider.dart';
 import 'package:fusionreflow/data/repositories/book_repository.dart';
 import 'package:fusionreflow/data/repositories/import_repository.dart';
 import 'package:fusionreflow/data/repositories/page_count_repository.dart';
+import 'package:fusionreflow/data/repositories/reader_settings_repository.dart';
 import 'package:fusionreflow/data/services/rust_core_service.dart';
 import 'package:fusionreflow/fusion_reflow_app.dart';
 import 'package:fusionreflow/routing/app_router.dart';
@@ -15,6 +16,7 @@ import 'fake_book_repository.dart';
 import 'fake_import_repository.dart';
 import 'fake_page_count_repository.dart';
 import 'fake_paginators.dart';
+import 'fake_reader_settings_repository.dart';
 import 'fake_rust_core_service.dart';
 import 'preload_locale_names.dart';
 
@@ -30,6 +32,7 @@ Future<void> pumpApp(
   List<Override> overrides = const [],
   FakeBookRepository? books,
   FakeImportRepository? imports,
+  FakeReaderSettingsRepository? settings,
   bool settle = true,
 }) async {
   tester.view
@@ -56,6 +59,9 @@ Future<void> pumpApp(
         bookRepositoryProvider.overrideWithValue(books ?? FakeBookRepository()),
         pageCountRepositoryProvider.overrideWithValue(
           FakePageCountRepository(),
+        ),
+        readerSettingsRepositoryProvider.overrideWithValue(
+          settings ?? FakeReaderSettingsRepository(),
         ),
         importRepositoryProvider.overrideWithValue(
           imports ?? FakeImportRepository(),

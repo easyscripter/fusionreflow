@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fusionreflow/domain/models/reader_settings.dart';
 import 'package:fusionreflow/ui/core/theme/reader_palette.dart';
 
 import '../../../helpers/contrast.dart';
@@ -66,5 +67,37 @@ void main() {
         expect(contrastRatio(a, b), greaterThanOrEqualTo(4.5), reason: '$a $b');
       }
     }
+  });
+
+  test('reader_palette_resolve_all_themes', () {
+    expect(
+      ReaderPalette.resolve(ReaderTheme.system, Brightness.light),
+      ReaderPalette.light,
+    );
+    expect(
+      ReaderPalette.resolve(ReaderTheme.system, Brightness.dark),
+      ReaderPalette.dark,
+    );
+    expect(
+      ReaderPalette.resolve(ReaderTheme.light, Brightness.dark),
+      ReaderPalette.light,
+    );
+    expect(
+      ReaderPalette.resolve(ReaderTheme.sepia, Brightness.dark),
+      ReaderPalette.sepia,
+    );
+    expect(
+      ReaderPalette.resolve(ReaderTheme.dark, Brightness.light),
+      ReaderPalette.dark,
+    );
+    expect(
+      ReaderPalette.resolve(ReaderTheme.black, Brightness.light),
+      ReaderPalette.black,
+    );
+
+    expect(ReaderPalette.light.isDark, isFalse);
+    expect(ReaderPalette.sepia.isDark, isFalse);
+    expect(ReaderPalette.dark.isDark, isTrue);
+    expect(ReaderPalette.black.isDark, isTrue);
   });
 }

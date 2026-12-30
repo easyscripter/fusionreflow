@@ -8,7 +8,7 @@ import 'package:fusionreflow/ui/reader/book_page_metrics.dart';
 import 'package:fusionreflow/ui/reader/widgets/reader_progress_slider.dart';
 
 /// Bottom overlay bar for the reader: progress slider with drag preview,
-/// reading status line, and the Table of Contents button.
+/// reading status line, and the Table of Contents / Settings buttons.
 class ReaderBottomBar extends StatefulWidget {
   const new({
     required this.pageMetrics,
@@ -21,8 +21,10 @@ class ReaderBottomBar extends StatefulWidget {
     required this.palette,
     required this.bottomInset,
     required this.tocOpen,
+    required this.settingsOpen,
     required this.onJumpToPage,
     required this.onOpenToc,
+    required this.onOpenSettings,
     super.key,
   });
 
@@ -36,8 +38,10 @@ class ReaderBottomBar extends StatefulWidget {
   final ReaderPalette palette;
   final double bottomInset;
   final bool tocOpen;
+  final bool settingsOpen;
   final ValueChanged<int> onJumpToPage;
   final VoidCallback onOpenToc;
+  final VoidCallback onOpenSettings;
 
   @override
   State<ReaderBottomBar> createState() => _ReaderBottomBarState();
@@ -74,6 +78,9 @@ class _ReaderBottomBarState extends State<ReaderBottomBar> {
             statusPercent,
           );
     final tocColor = widget.tocOpen
+        ? widget.palette.accent
+        : widget.palette.pageText;
+    final settingsColor = widget.settingsOpen
         ? widget.palette.accent
         : widget.palette.pageText;
 
@@ -121,48 +128,76 @@ class _ReaderBottomBarState extends State<ReaderBottomBar> {
               ),
             ),
             const SizedBox(height: AppSpacing.s8),
-            Center(
-              child: Material(
-                color: widget.tocOpen
-                    ? widget.palette.accentContainer
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(AppRadius.dialog),
-                child: InkWell(
-                  onTap: widget.onOpenToc,
-                  borderRadius: BorderRadius.circular(AppRadius.dialog),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: AppSizes.touchTarget,
-                      minWidth: 120,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.s16,
-                        vertical: AppSpacing.s8,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AppIcon(AppIcons.toc, size: 20, color: tocColor),
-                          const SizedBox(width: AppSpacing.s8),
-                          Text(
-                            l10n.readerToc,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              color: tocColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildActionButton(
+                    icon: AppIcons.toc,
+                    label: l10n.readerToc,
+                    color: tocColor,
+                    active: widget.tocOpen,
+                    onTap: widget.onOpenToc,
                   ),
                 ),
-              ),
+                const SizedBox(width: AppSpacing.s8),
+                Expanded(
+                  child: _buildActionButton(
+                    icon: AppIcons.tune,
+                    label: l10n.readerSettings,
+                    color: settingsColor,
+                    active: widget.settingsOpen,
+                    onTap: widget.onOpenSettings,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
       ),
     );
   }
+
+  Widget _buildActionButton({
+    required String icon,
+    required String label,
+    required Color color,
+    required bool active,
+    required VoidCallback onTap,
+  }) => Material(
+    color: active ? widget.palette.accentContainer : Colors.transparent,
+    borderRadius: BorderRadius.circular(AppRadius.dialog),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.dialog),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSizes.touchTarget),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.s12,
+            vertical: AppSpacing.s8,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppIcon(icon, size: 20, color: color),
+              const SizedBox(width: AppSpacing.s8),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: color,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }

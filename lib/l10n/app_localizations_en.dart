@@ -417,4 +417,88 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationImportFailed => 'Couldn\'t add book';
+
+  @override
+  String get readerSettings => 'Settings';
+
+  @override
+  String get readerSettingsTitle => 'Reading settings';
+
+  @override
+  String get readerSettingsClose => 'Close settings';
+
+  @override
+  String get readerSettingsReset => 'Reset';
+
+  @override
+  String get readerSettingsTheme => 'Theme';
+
+  @override
+  String get readerThemeSystem => 'System';
+
+  @override
+  String get readerThemeLight => 'Light';
+
+  @override
+  String get readerThemeSepia => 'Sepia';
+
+  @override
+  String get readerThemeDark => 'Dark';
+
+  @override
+  String get readerThemeBlack => 'Black';
+
+  @override
+  String get readerSettingsFont => 'Font';
+
+  @override
+  String get readerFontSystem => 'System';
+
+  @override
+  String get readerSettingsFontSize => 'Font size';
+
+  @override
+  String get readerSettingsFontSizeDecrease => 'Decrease font size';
+
+  @override
+  String get readerSettingsFontSizeIncrease => 'Increase font size';
+
+  @override
+  String get readerSettingsLineHeight => 'Line spacing';
+
+  @override
+  String get readerSettingsLineHeightDecrease => 'Decrease line spacing';
+
+  @override
+  String get readerSettingsLineHeightIncrease => 'Increase line spacing';
+
+  @override
+  String get readerSettingsMargins => 'Margins';
+
+  @override
+  String get readerMarginNarrow => 'Narrow';
+
+  @override
+  String get readerMarginMedium => 'Medium';
+
+  @override
+  String get readerMarginWide => 'Wide';
+
+  @override
+  String get readerSettingsAlignment => 'Alignment';
+
+  @override
+  String get readerAlignJustify => 'Justify';
+
+  @override
+  String get readerAlignLeft => 'Left';
+
+  @override
+  String get readerSettingsHyphenation => 'Hyphenation';
+
+  @override
+  String get readerSettingsSaveFailed => 'Could not save settings';
+
+  @override
+  String get readerThemeSample => 'A';
 }

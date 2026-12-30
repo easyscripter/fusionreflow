@@ -1,16 +1,18 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flow_render/flow_render.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fusionreflow/data/repositories/book_exceptions.dart';
+import 'package:fusionreflow/domain/models/reader_settings.dart';
 import 'package:fusionreflow/l10n/app_localizations.dart';
 import 'package:fusionreflow/routing/app_routes.dart';
 import 'package:fusionreflow/ui/core/theme/reader_palette.dart';
 import 'package:fusionreflow/ui/reader/reader_layout_snapshot.dart';
 import 'package:fusionreflow/ui/reader/reader_page_metrics.dart';
+import 'package:fusionreflow/ui/reader/reader_viewport_scheduler.dart';
+import 'package:fusionreflow/ui/reader/view_models/reader_settings_view_model.dart';
 import 'package:fusionreflow/ui/reader/view_models/reader_state.dart';
 import 'package:fusionreflow/ui/reader/view_models/reader_view_model.dart';
 import 'package:fusionreflow/ui/reader/widgets/reader_bottom_bar.dart';
@@ -19,6 +21,9 @@ import 'package:fusionreflow/ui/reader/widgets/reader_header.dart';
 import 'package:fusionreflow/ui/reader/widgets/reader_loading_view.dart';
 import 'package:fusionreflow/ui/reader/widgets/reader_message_view.dart';
 import 'package:fusionreflow/ui/reader/widgets/reader_page_turner.dart';
+import 'package:fusionreflow/ui/reader/widgets/reader_settings_overlay_data.dart';
+import 'package:fusionreflow/ui/reader/widgets/reader_settings_sheet.dart';
+import 'package:fusionreflow/ui/reader/widgets/reader_settings_side_panel.dart';
 import 'package:fusionreflow/ui/reader/widgets/reader_toc_body.dart';
 import 'package:fusionreflow/ui/reader/widgets/reader_toc_screen.dart';
 import 'package:fusionreflow/ui/reader/widgets/reader_toc_side_panel.dart';
@@ -29,7 +34,8 @@ import 'package:go_router/go_router.dart';
 const double _minEdgeGestureExclusion = 20;
 
 /// The reading screen of book [bookId]: page, header, footer, overlay
-/// controls, and table of contents; system bars are hidden while reading.
+/// controls, table of contents, and reading settings; system bars are hidden
+/// while reading.
 class ReaderScreen extends ConsumerStatefulWidget {
   const new({required this.bookId, super.key});
 
@@ -40,10 +46,24 @@ class ReaderScreen extends ConsumerStatefulWidget {
 }
 
 class _ReaderScreenState extends ConsumerState<ReaderScreen> {
-  Size? _requestedSize;
-  FlowStyle? _requestedStyle;
+  // Late because the callbacks capture `ref`, `widget.bookId`, and `mounted`.
+  late final ReaderViewportScheduler _viewportScheduler =
+      ReaderViewportScheduler(
+        onDispatch: (size, style) {
+          ref.read(readerLayoutSnapshotProvider.notifier).update(size, style);
+          return ref
+              .read(readerViewModelProvider(widget.bookId).notifier)
+              .setViewport(size, style);
+        },
+        onRelayoutingChanged: ({required isRelayouting}) {
+          if (mounted) setState(() => _isRelayouting = isRelayouting);
+        },
+      );
+  bool? _lastPaletteIsDark;
+  bool _isRelayouting = false;
   bool _controlsVisible = false;
   bool _tocOpen = false;
+  bool _settingsOpen = false;
 
   @override
   void initState() {
@@ -53,15 +73,30 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   @override
   void dispose() {
+    _viewportScheduler.dispose();
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     super.dispose();
   }
 
-  void _syncSystemUi() {
-    final mode = _controlsVisible || _tocOpen
+  void _syncSystemUi({bool? isDark}) {
+    final mode = _controlsVisible || _tocOpen || _settingsOpen
         ? SystemUiMode.edgeToEdge
         : SystemUiMode.immersiveSticky;
     unawaited(SystemChrome.setEnabledSystemUIMode(mode));
+    final resolvedIsDark = isDark ?? _lastPaletteIsDark;
+    if (resolvedIsDark != null) _syncOverlayStyle(resolvedIsDark);
+  }
+
+  void _syncOverlayStyle(bool isDark) {
+    _lastPaletteIsDark = isDark;
+    final iconBrightness = isDark ? Brightness.light : Brightness.dark;
+    SystemChrome.setSystemUIOverlayStyle(
+      SystemUiOverlayStyle(
+        statusBarIconBrightness: iconBrightness,
+        statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+        systemNavigationBarIconBrightness: iconBrightness,
+      ),
+    );
   }
 
   void _toggleControls() {
@@ -70,13 +105,27 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 
   void _setTocOpen({required bool open}) {
-    setState(() => _tocOpen = open);
+    if (open) _viewportScheduler.flush();
+    setState(() {
+      _tocOpen = open;
+      if (open) _settingsOpen = false;
+    });
+    _syncSystemUi();
+  }
+
+  void _setSettingsOpen({required bool open}) {
+    if (!open) _viewportScheduler.flush();
+    setState(() {
+      _settingsOpen = open;
+      if (open) _tocOpen = false;
+    });
     _syncSystemUi();
   }
 
   void _selectSection(int sectionIndex) {
     setState(() {
       _tocOpen = false;
+      _settingsOpen = false;
       _controlsVisible = false;
     });
     _syncSystemUi();
@@ -97,32 +146,42 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   void _handlePop(bool didPop) {
     if (didPop) return;
-    if (_tocOpen) {
+    if (_settingsOpen) {
+      _setSettingsOpen(open: false);
+    } else if (_tocOpen) {
       _setTocOpen(open: false);
     } else if (_controlsVisible) {
       _toggleControls();
     }
   }
 
-  /// Tells the view model the size of the page text, once per change.
-  void _reportViewport(Size size, FlowStyle style) {
-    if (size == _requestedSize && style == _requestedStyle) return;
-    _requestedSize = size;
-    _requestedStyle = style;
-    final model = readerViewModelProvider(widget.bookId);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      ref.read(readerLayoutSnapshotProvider.notifier).update(size, style);
-      unawaited(ref.read(model.notifier).setViewport(size, style));
-    });
+  void _runSettingUpdate(Future<void> Function() action) {
+    final l10n = AppLocalizations.of(context);
+    unawaited(
+      action().catchError((Object _) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(l10n.readerSettingsSaveFailed)),
+          );
+      }),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final palette = Theme.of(context).brightness == Brightness.dark
-        ? ReaderPalette.dark
-        : ReaderPalette.light;
+    final systemBrightness = Theme.of(context).brightness;
+    final settings =
+        ref.watch(readerSettingsViewModelProvider).value ??
+        ReaderSettings.defaults;
+    final palette = ReaderPalette.resolve(settings.theme, systemBrightness);
+    if (_lastPaletteIsDark != palette.isDark) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncOverlayStyle(palette.isDark);
+      });
+    }
     final provider = readerViewModelProvider(widget.bookId);
     final media = MediaQuery.of(context);
     final topInset = readerTopInsetOf(media);
@@ -145,7 +204,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       }
     });
     return PopScope(
-      canPop: !_tocOpen && !_controlsVisible,
+      canPop: !_settingsOpen && !_tocOpen && !_controlsVisible,
       onPopInvokedWithResult: (didPop, _) => _handlePop(didPop),
       child: Scaffold(
         backgroundColor: palette.pageBackground,
@@ -163,7 +222,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
               data: (state) => _page(
                 context,
                 state,
+                settings,
                 palette,
+                systemBrightness,
                 topInset,
                 bottomInset,
                 edgeGestureExclusion,
@@ -176,7 +237,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   Widget _page(
     BuildContext context,
     ReaderState state,
+    ReaderSettings settings,
     ReaderPalette palette,
+    Brightness systemBrightness,
     double topInset,
     double bottomInset,
     double edgeGestureExclusion,
@@ -184,16 +247,19 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     final l10n = AppLocalizations.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final metrics = ReaderPageMetrics.of(constraints.maxWidth);
-        final style = metrics.style(palette);
+        final style = flowStyleOf(settings, constraints.maxWidth, palette);
         final isWide =
             windowSizeClassOf(constraints.maxWidth) == WindowSizeClass.expanded;
-        _reportViewport(
+        _viewportScheduler.report(
           readerViewportOf(
             Size(constraints.maxWidth, constraints.maxHeight),
             topInset,
           ),
           style,
+          scheduleImmediate: (cb) =>
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) cb();
+              }),
         );
         final page = state.currentPage;
         if (page == null) return ReaderLoadingView(palette: palette);
@@ -241,7 +307,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 ),
               ],
             ),
-            if (_controlsVisible && !(isWide && _tocOpen)) ...[
+            if (_controlsVisible && !(isWide && (_tocOpen || _settingsOpen)))
               Positioned(
                 top: 0,
                 left: 0,
@@ -254,6 +320,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                   onBack: _back,
                 ),
               ),
+            if (_controlsVisible && !_settingsOpen && !(isWide && _tocOpen))
               Positioned(
                 left: 0,
                 right: 0,
@@ -269,15 +336,16 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                   palette: palette,
                   bottomInset: bottomInset,
                   tocOpen: _tocOpen,
+                  settingsOpen: _settingsOpen,
                   onJumpToPage: (target) => unawaited(
                     ref
                         .read(readerViewModelProvider(widget.bookId).notifier)
                         .jumpToGlobalPage(target),
                   ),
                   onOpenToc: () => _setTocOpen(open: true),
+                  onOpenSettings: () => _setSettingsOpen(open: true),
                 ),
               ),
-            ],
             if (_tocOpen)
               Positioned.fill(
                 child: _buildTocOverlay(
@@ -295,9 +363,53 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                   ),
                 ),
               ),
+            if (_settingsOpen)
+              Positioned.fill(
+                child: _buildSettingsOverlay(
+                  isWide: isWide,
+                  data: _settingsOverlayData(
+                    settings: settings,
+                    palette: palette,
+                    systemBrightness: systemBrightness,
+                    topInset: topInset,
+                    bottomInset: bottomInset,
+                  ),
+                ),
+              ),
           ],
         );
       },
+    );
+  }
+
+  ReaderSettingsOverlayData _settingsOverlayData({
+    required ReaderSettings settings,
+    required ReaderPalette palette,
+    required Brightness systemBrightness,
+    required double topInset,
+    required double bottomInset,
+  }) {
+    final settingsVm = ref.read(readerSettingsViewModelProvider.notifier);
+    return ReaderSettingsOverlayData(
+      settings: settings,
+      palette: palette,
+      systemBrightness: systemBrightness,
+      topInset: topInset,
+      bottomInset: bottomInset,
+      onClose: () => _setSettingsOpen(open: false),
+      onReset: () => _runSettingUpdate(settingsVm.reset),
+      onThemeChanged: (v) => _runSettingUpdate(() => settingsVm.setTheme(v)),
+      onFontChanged: (v) => _runSettingUpdate(() => settingsVm.setFont(v)),
+      onFontSizeStep: (d) =>
+          _runSettingUpdate(() => settingsVm.stepFontSize(d)),
+      onLineHeightStep: (d) =>
+          _runSettingUpdate(() => settingsVm.stepLineHeight(d)),
+      onMarginChanged: (v) => _runSettingUpdate(() => settingsVm.setMargin(v)),
+      onJustifyChanged: (v) =>
+          _runSettingUpdate(() => settingsVm.setJustify(justify: v)),
+      onHyphenateChanged: (v) =>
+          _runSettingUpdate(() => settingsVm.setHyphenate(hyphenate: v)),
+      isRelayouting: _isRelayouting,
     );
   }
 
@@ -305,4 +417,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     required bool isWide,
     required ReaderTocOverlayData data,
   }) => isWide ? ReaderTocSidePanel(data: data) : ReaderTocScreen(data: data);
+
+  Widget _buildSettingsOverlay({
+    required bool isWide,
+    required ReaderSettingsOverlayData data,
+  }) => isWide
+      ? ReaderSettingsSidePanel(data: data)
+      : ReaderSettingsSheet(data: data);
 }

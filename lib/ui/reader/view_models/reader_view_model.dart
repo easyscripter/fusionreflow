@@ -10,6 +10,7 @@ import 'package:fusionreflow/data/repositories/page_count_repository.dart';
 import 'package:fusionreflow/domain/models/page_count_key.dart';
 import 'package:fusionreflow/domain/models/reading_position.dart';
 import 'package:fusionreflow/ui/reader/page_count_key_factory.dart';
+import 'package:fusionreflow/ui/reader/reader_page_metrics.dart';
 import 'package:fusionreflow/ui/reader/view_models/page_count_queue_view_model.dart';
 import 'package:fusionreflow/ui/reader/view_models/reader_state.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -58,27 +59,43 @@ class ReaderViewModel extends _$ReaderViewModel {
   Future<void> setViewport(Size size, FlowStyle style) async {
     final current = state.value;
     if (current == null) return;
+    final prevSize = current.viewport;
+    final prevStyle = current.style;
+    final sizeChanged = prevSize != size;
+    // Theme-only change: keep existing pages visible and reuse cached page
+    // counts, but re-run foreground layout so TextPainters receive the new
+    // palette colors (textColor/mutedColor/accentColor are baked at layout).
+    final themeOnly =
+        prevSize != null &&
+        prevStyle != null &&
+        !sizeChanged &&
+        isFlowLayoutEqual(prevStyle, style);
     final token = ++_generation;
     _inFlight.clear();
     _failed.clear();
     final key = pageCountKeyOf(size, style, current.chapterLengths);
-    final cachedCounts = await ref
-        .read(pageCountRepositoryProvider)
-        .read(bookId, key);
+    final cachedCounts = themeOnly
+        ? null
+        : await ref.read(pageCountRepositoryProvider).read(bookId, key);
     if (!_current(token)) return;
     final cacheHit =
-        cachedCounts != null && cachedCounts.length == current.chapterCount;
-    final viewportChanged = current.viewport != size || current.style != style;
+        themeOnly ||
+        (cachedCounts != null && cachedCounts.length == current.chapterCount);
+    final nextCounts = themeOnly
+        ? current.chapterPageCounts
+        : (cachedCounts != null && cachedCounts.length == current.chapterCount
+              ? cachedCounts
+              : List<int?>.filled(current.chapterCount, null));
     state = AsyncData(
       current.copyWith(
         viewport: size,
         style: style,
-        // Drop stale pages from the previous orientation so a portrait page
-        // is never drawn clipped to the left half of a landscape screen.
-        pages: viewportChanged ? const {} : current.pages,
-        chapterPageCounts: cacheHit
-            ? cachedCounts
-            : List<int?>.filled(current.chapterCount, null),
+        // Drop stale pages only when the viewport size changes (e.g. rotation)
+        // so a portrait page is never drawn clipped to a landscape screen.
+        // Keep current pages visible while relayouting style/theme changes so
+        // the live preview updates smoothly without flashing a loader.
+        pages: sizeChanged ? const {} : current.pages,
+        chapterPageCounts: nextCounts,
       ),
     );
     try {

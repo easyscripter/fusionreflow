@@ -1,4 +1,8 @@
+import 'dart:ui' show Brightness;
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fusionreflow/domain/models/reader_settings.dart';
+import 'package:fusionreflow/ui/core/theme/app_text_theme.dart';
 import 'package:fusionreflow/ui/core/theme/reader_palette.dart';
 import 'package:fusionreflow/ui/reader/reader_page_metrics.dart';
 
@@ -49,5 +53,58 @@ void main() {
     expect(readerHeaderHeightFor(20), 64); // fits the 30 above
     expect(readerHeaderHeightFor(90), 132);
     expect(readerHeaderTopFor(90), 98);
+  });
+
+  test('flow_style_of_maps_settings_and_tablet_column_cap', () {
+    const narrowSettings = ReaderSettings(
+      font: ReaderFont.system,
+      fontSize: 22,
+      lineHeight: 1.7,
+      margin: ReaderMargin.narrow,
+      justify: false,
+      hyphenate: false,
+    );
+    final phoneStyle = flowStyleOf(narrowSettings, 390, ReaderPalette.sepia);
+    expect(phoneStyle.fontFamily, '');
+    expect(phoneStyle.codeFontFamily, AppFonts.code);
+    expect(phoneStyle.fontSize, 22);
+    expect(phoneStyle.lineHeight, 1.7);
+    expect(phoneStyle.padding.horizontal, 32);
+    expect(phoneStyle.justify, isFalse);
+    expect(phoneStyle.hyphenate, isFalse);
+    expect(phoneStyle.textColor, ReaderPalette.sepia.pageText);
+    expect(phoneStyle.mutedColor, ReaderPalette.sepia.onSurfaceVariant);
+    expect(phoneStyle.accentColor, ReaderPalette.sepia.accent);
+
+    final tabletStyle = flowStyleOf(narrowSettings, 1000, ReaderPalette.sepia);
+    expect(tabletStyle.padding.left, (1000 - 560) / 2);
+    expect(tabletStyle.padding.right, (1000 - 560) / 2);
+
+    const wideMargin = ReaderSettings(margin: ReaderMargin.wide);
+    expect(flowStyleOf(wideMargin, 390, ReaderPalette.light).padding.left, 36);
+    expect(
+      flowStyleOf(
+        const ReaderSettings(font: ReaderFont.ptSerif),
+        390,
+        ReaderPalette.light,
+      ).fontFamily,
+      AppFonts.ptSerif,
+    );
+    expect(
+      flowStyleOf(
+        const ReaderSettings(font: ReaderFont.ptSans),
+        390,
+        ReaderPalette.light,
+      ).fontFamily,
+      AppFonts.ptSans,
+    );
+    expect(
+      flowStyleOf(
+        ReaderSettings.defaults,
+        390,
+        ReaderPalette.resolve(ReaderTheme.system, Brightness.light),
+      ).fontFamily,
+      AppFonts.book,
+    );
   });
 }

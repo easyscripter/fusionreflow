@@ -3,21 +3,82 @@ import 'dart:ui' show DisplayFeatureType;
 
 import 'package:flow_render/flow_render.dart';
 import 'package:flutter/widgets.dart';
+import 'package:fusionreflow/domain/models/reader_settings.dart';
+import 'package:fusionreflow/ui/core/theme/app_text_theme.dart';
 import 'package:fusionreflow/ui/core/theme/reader_palette.dart';
 import 'package:fusionreflow/ui/reader/reader_layout_snapshot.dart';
 import 'package:fusionreflow/utils/window_size_class.dart';
 
-/// Builds a [ReaderLayoutSnapshot] for the given [media] and [brightness].
+/// Builds a [ReaderLayoutSnapshot] for the given [media], [brightness] and
+/// [settings].
 ReaderLayoutSnapshot readerLayoutSnapshotOf(
   MediaQueryData media,
-  Brightness brightness,
-) {
+  Brightness brightness, [
+  ReaderSettings settings = ReaderSettings.defaults,
+]) {
   final viewport = readerViewportOf(media.size, readerTopInsetOf(media));
-  final palette = brightness == Brightness.dark
-      ? ReaderPalette.dark
-      : ReaderPalette.light;
-  final style = ReaderPageMetrics.of(media.size.width).style(palette);
+  final palette = ReaderPalette.resolve(settings.theme, brightness);
+  final style = flowStyleOf(settings, media.size.width, palette);
   return ReaderLayoutSnapshot(viewport: viewport, style: style);
+}
+
+/// Base side margin preset in dp.
+double _marginPresetDp(ReaderMargin margin) => switch (margin) {
+  ReaderMargin.narrow => 16,
+  ReaderMargin.medium => 24,
+  ReaderMargin.wide => 36,
+};
+
+/// Resolves [font] to the font family name expected by `flow_render`.
+/// Empty string means system font (mapped to `null` inside `flow_render`).
+String readerFontFamilyOf(ReaderFont font) => switch (font) {
+  ReaderFont.literata => AppFonts.book,
+  ReaderFont.ptSerif => AppFonts.ptSerif,
+  ReaderFont.ptSans => AppFonts.ptSans,
+  ReaderFont.system => '',
+};
+
+/// Вычисляет боковой отступ для окна шириной [width] с учётом выбранного
+/// пресета [margin] и ограничения максимальной ширины колонки на широких
+/// экранах (`_maxColumn = 560 dp`).
+double readerMarginFor(double width, ReaderMargin margin) {
+  final preset = _marginPresetDp(margin);
+  if (windowSizeClassOf(width) == WindowSizeClass.compact) return preset;
+  return math.max(preset, (width - _maxColumn) / 2);
+}
+
+/// Whether [a] and [b] produce the same page layout (ignoring colors).
+bool isFlowLayoutEqual(FlowStyle a, FlowStyle b) =>
+    a.fontFamily == b.fontFamily &&
+    a.codeFontFamily == b.codeFontFamily &&
+    a.fontSize == b.fontSize &&
+    a.lineHeight == b.lineHeight &&
+    a.padding == b.padding &&
+    a.justify == b.justify &&
+    a.hyphenate == b.hyphenate;
+
+/// Строит [FlowStyle] из пользовательских [settings], ширины окна [width]
+/// и разрешённой [palette].
+FlowStyle flowStyleOf(
+  ReaderSettings settings,
+  double width,
+  ReaderPalette palette,
+) {
+  final safe = settings.sanitized();
+  return FlowStyle(
+    fontFamily: readerFontFamilyOf(safe.font),
+    codeFontFamily: AppFonts.code,
+    fontSize: safe.fontSize.toDouble(),
+    lineHeight: safe.lineHeight,
+    padding: EdgeInsets.symmetric(
+      horizontal: readerMarginFor(width, safe.margin),
+    ),
+    justify: safe.justify,
+    hyphenate: safe.hyphenate,
+    textColor: palette.pageText,
+    mutedColor: palette.onSurfaceVariant,
+    accentColor: palette.accent,
+  );
 }
 
 /// Top inset (status bar / top display cutout) used by the reader header.

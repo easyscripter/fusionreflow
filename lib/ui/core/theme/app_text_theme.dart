@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 abstract final class AppFonts {
   static const ui = 'GolosText';
   static const book = 'Literata';
+  static const ptSerif = 'PTSerif';
+  static const ptSans = 'PTSans';
+  static const code = 'JetBrainsMono';
 }
 
 TextStyle _style(

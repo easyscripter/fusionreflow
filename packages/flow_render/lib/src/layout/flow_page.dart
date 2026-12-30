@@ -96,6 +96,7 @@ class FlowPage {
     required this.end,
     required this.items,
     this.last = false,
+    this.textColor,
   });
 
   /// Chapter offsets: the page shows `[start, end)`.
@@ -105,6 +106,11 @@ class FlowPage {
 
   /// The last page of the chapter also contains offset [end].
   final bool last;
+
+  /// Body text color baked into this page's `TextPainter`s during layout.
+  /// When the active `FlowStyle.textColor` changes before relayout finishes,
+  /// `FlowPagePainter` tints text instantly to avoid unreadable frames.
+  final Color? textColor;
 
   /// Text of the page for screen readers: a line per paragraph and table row.
   String get text {
